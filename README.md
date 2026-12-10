@@ -49,6 +49,26 @@ ILF newsletter ───┘
 
 > _TBD:_ the delivery method (email, Slack, web page or chatbot) and scheduling approach are being decided. See WEB-200 in Linear.
 
+## Context files
+
+The `context/` folder holds background the AI needs to read the data correctly. Raw Umami numbers don't explain themselves, so these files tell the analysis what the data means.
+
+### Umami event schema
+
+[`context/interledger-org/umami-event-schema.md`](context/interledger-org/umami-event-schema.md) describes how interledger.org tracks clicks and other interactions in Umami. It covers:
+
+- **Event names:** the small set of labels (`button_cta`, `button_card`, `nav`, `toggle`, `link` and so on) and what each one covers
+- **Event properties:** the fields sent with every event, such as `base_component`, `current_path` and `destination_section`
+- **Path grouping:** how page and link URLs are simplified into groups like `blog` or `grant`, with examples
+- **Trade-offs:** what the schema makes easy to answer, and what it can't answer (for example, filtering by destination)
+
+Why it's useful:
+
+- **For the AI analysis:** it can only explain event data if it knows what the event names and properties mean. This file gives it that reference, so it doesn't guess what an event means or misread a grouped path.
+- **For collaborators:** read it before working on prompts or report sections about engagement or component performance. It explains why event data looks the way it does, and which questions the data can and can't answer.
+
+The schema mirrors the tracking implemented on interledger.org. If the site's tracking changes, update this file to match, or the reports will misread the new events.
+
 ## Reusing it for other sites
 
 The project is built for interledger.org first, but it's designed so other sites, such as Web Monetization and Open Payments, can use it with simple config changes.
@@ -64,6 +84,8 @@ analytics-reports/
 ├── config/     # Site configs (interledger.org first)
 ├── prompts/    # AI prompts and report templates
 ├── context/    # Context sources, e.g. the ILF newsletter
+│   └── interledger-org/
+│       └── umami-event-schema.md   # How Umami events are named and grouped
 ├── docs/       # Team playbook, report questions, cost tracking
 └── README.md
 ```
