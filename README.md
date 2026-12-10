@@ -12,7 +12,7 @@ No More Manualytics combines interledger.org’s Umami analytics with ILF news a
 
 Our interledger.org Umami analytics hold useful insights, but getting them out is manual work. It takes time and effort, means learning Umami's reports and filters, and involves clicking through multiple screens to piece the picture together. As a result, regular reporting doesn't happen, and decisions about content, community and the website are made without referencing the data we already collect.
 
-This project automates that work. It pulls data from Umami, uses AI to analyse it and write up the findings, and delivers a concise report on a regular schedule.
+This project automates that work. It pulls data from Umami, uses AI to analyse it and write up the findings, and posts a standardised, well-designed report to a dedicated, open Slack channel for the Comms and Frontend teams on a regular schedule.
 
 
 
@@ -21,8 +21,9 @@ This project automates that work. It pulls data from Umami, uses AI to analyse i
 | Section | What it shows |
 | --- | --- |
 | **Executive summary** | The key takeaways in a few lines |
-| **Anomalies** | Unusual spikes, dips and changes, flagged and explained |
-| **Performance and comparisons** | The last 2 weeks compared with the last 3 and 6 months |
+| **Anomalies** | Unusual spikes and dips, flagged and explained |
+| **Trends** | The last 2 weeks compared with the last 3 and 6 months |
+| **Context** | Traffic changes explained using the site's own news and announcements, such as a newsletter |
 
 It gives insight into:
 
@@ -30,24 +31,23 @@ It gives insight into:
 - **Content:** what's working and what isn't
 - **Technical performance:** how our web components and UX are working
 
-**Context-aware:** using the ILF newsletter to explain traffic changes.
-
 ## How it works
 
 ```
-Umami analytics ──┐
-                  ├──► AI analysis ──► Report ──► Delivery to Comms and Frontend
-ILF newsletter ───┘
-(context)
+Cron ──► Collection script ──► Hermes Agent ──► Claude ──► Report template ──► Slack channel
+         (Umami API)           (orchestrates)   (JSON)     (filled in)
+                                    ▲
+                     context/ (newsletter, event schema)
 ```
 
-1. **Collect:** pull metrics for the reporting periods from the Umami API
-2. **Add context:** load recent ILF activity (e.g. the newsletter)
-3. **Analyse and write:** the AI compares periods, spots anomalies and writes the report
+1. **Schedule:** a cron job triggers each run.
+2. **Collect:** a collection script pulls the latest data for the reporting periods from the Umami API.
+3. **Analyse:** Hermes Agent orchestrates the run. It sends the data, with the context files, to Claude, which analyses it and returns the findings as a structured JSON object.
 4. **Check:** confirm that every figure in the report matches the source data
-5. **Deliver:** send the report on a schedule
+5. **Write up:** the agent fills in a consistently defined report template with the findings.
+6. **Deliver:** the finished report is posted to a dedicated Slack channel, where anyone can follow it.
 
-> _TBD:_ the delivery method (email, Slack, web page or chatbot) and scheduling approach are being decided. See WEB-200 in Linear.
+The collection script and the report template live in this repo, so changes to them are version-controlled and reviewed like any other code.
 
 ## Context files
 
@@ -69,9 +69,24 @@ Why it's useful:
 
 The schema mirrors the tracking implemented on interledger.org. If the site's tracking changes, update this file to match, or the reports will misread the new events.
 
+### ILF newsletter
+
+[`context/interledger-org/ilf-newsletter/`](context/interledger-org/ilf-newsletter/) holds one Markdown file per monthly ILF newsletter, named by issue (`2026-11.md`). Each file has:
+
+- **Frontmatter:** when the issue was sent, the platform, and the UTM tags HubSpot adds to its links (`utm_source: hs_email`, `utm_medium: email` and the campaign name)
+- **Key dates:** a table of the events, deadlines and launches the issue promotes
+- **The issue's content:** grants, community and grantee updates, blog posts and upcoming events
+
+Why it's useful:
+
+- **For the AI analysis:** it explains *why* traffic changed, not just *that* it changed. A spike on a grant page the day after the newsletter promoted that grant has a clear cause. The send date and UTM tags let the analysis link newsletter clicks in Umami to a specific issue, and the key dates explain traffic around deadlines and events.
+- **For collaborators:** it shows what the ILF was promoting in each period, so you can check whether a change in the report lines up with a campaign.
+
+To add an issue, create a new file named `YYYY-MM.md` and follow the structure of the existing one. Note that `links_captured: false` means the issue's CTA destinations aren't recorded, because HubSpot hides them behind click-tracking redirects.
+
 ## Reusing it for other sites
 
-The project is built for interledger.org first, but it's designed so other sites, such as Web Monetization and Open Payments, can use it with simple config changes.
+The project is built for interledger.org first, but it's designed so other sites, such as Rhyza, Web Monetization and Open Payments, can use it with simple config changes.
 
 To add a site, create a config file in `config/` with the site's Umami details, branding and report recipients.
 
@@ -85,6 +100,7 @@ analytics-reports/
 ├── prompts/    # AI prompts and report templates
 ├── context/    # Context sources, e.g. the ILF newsletter
 │   └── interledger-org/
+│       ├── ilf-newsletter/         # One file per monthly ILF newsletter
 │       └── umami-event-schema.md   # How Umami events are named and grouped
 ├── docs/       # Team playbook, report questions, cost tracking
 └── README.md
@@ -100,7 +116,8 @@ analytics-reports/
 
 - Access to Umami for the site you're reporting on
 - An Umami API key with read-only access
-- An LLM API key
+- A Claude API key
+- Access to post to the report's Slack channel
 
 ## Cost awareness
 
