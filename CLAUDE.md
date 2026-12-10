@@ -65,7 +65,8 @@ Keep general Umami knowledge and site-specific knowledge apart. A new site gets 
 - **No repetition.** Extract shared logic into well-named helpers.
 - **Constants and config** for shared values: no magic numbers or hardcoded strings. Site-specific values (Umami IDs, channels, path buckets, thresholds) live in `config/`, so a change happens in one place.
 - **Strict typing, linting, formatting, tests and type checks**, automated where possible. Break on build, not at runtime.
-- **Handle errors and edge cases explicitly:** API failures, empty or partial data, zero-traffic periods, missing newsletter issues. A run that can't verify its figures fails loudly rather than posting a report.
+- **Environment variables in one place, checked up front.** A single config module reads and validates every env variable against a schema when a run starts, and exits with a clear error listing anything missing or invalid before any API call. No other code reads the environment directly; it imports typed values from that module. Every variable is listed in `.env.example` with a short description, and `.env` is gitignored.
+- **Handle errors and edge cases explicitly:** API failures, empty or partial data, zero-traffic periods. A run that can't verify its figures fails loudly rather than posting a report.
 - **Dependencies:** actively maintained, widely used, latest stable version, and not duplicating something we already have.
 - **Accessible output:** the report reads well in Slack without relying on color alone; any charts or images have alt text.
 - **Keep the README current:** setup, env variables, workflows and scripts, how to run locally and test, and why key decisions were made.
@@ -79,5 +80,5 @@ Keep general Umami knowledge and site-specific knowledge apart. A new site gets 
 
 ## Never
 
-- Commit secrets. API keys go in environment variables. The Umami key must be read-only.
+- Commit secrets or `.env` files. API keys go in environment variables. The Umami key must be read-only.
 - Commit personal data from emails or analytics exports.
