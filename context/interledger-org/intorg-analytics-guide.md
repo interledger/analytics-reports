@@ -39,6 +39,13 @@ The site serves five main audiences: **policy makers and regulators**, **fintech
 
 The site was rebranded and relaunched on **2 Sept 2026**, and many URLs changed. Old URLs redirect to new ones, so **traffic to an old URL now counts on the new one.** For example, there are no `/news/` rows after the switch. Exact rules are in [`src/config/redirects.json`](https://github.com/interledger/interledger.org-v5/blob/staging/src/config/redirects.json).
 
+> **Any query whose date range includes 2 Sept 2026 needs care.** Before that date the data comes from the old site; from that date on it comes from the new one.
+>
+> - **Paths:** the same content has different URLs on each side. Map old paths to new ones (below and in `redirects.json`) before comparing a page or section across the date. Otherwise it looks like old pages stopped and new pages started from nothing.
+> - **Events:** the custom event schema (section 7) shipped with the new site. The old site also tracked events, but they were named by hand and inconsistently, without the schema's labels or properties. Events such as `button_cta`, `nav` or `link`, and properties like `base_component` or `current_path`, exist only from 2 Sept 2026. Old and new events cannot be compared by name, so a change in event counts on that date is a change in tracking, not in engagement.
+> - **Spanish:** Spanish URLs changed pattern on that date (section 3).
+> - **Safest approach:** report the periods before and after 2 Sept 2026 separately, or compare at section level using the mapping table below.
+
 ### What moved
 
 1. **News became Blog**. `/news/<slug>/` → `/blog/<slug>/` (also under `/es/`). Most slugs stayed the same; some were shortened. Old Spanish `/es/node/<id>/` URLs now go to `/es/blog/<slug>/`. The **developer blog was merged** into the main blog: `/developers/blog/<slug>/` → `/blog/<slug>/`. Categories were merged: `announcements` → `news`, `grants-&-grantee-insights` → `grantmaking`, `community-&-events` → the main blog, `/blog/tag/...` → `/blog/category/...`.
@@ -93,6 +100,14 @@ Blog and grantee search write the query to the URL as `?q=`. The URL updates abo
 ### Grouped vs. raw paths
 
 Umami's own Pages report shows full URLs. Only the **event properties** (`current_path`, `destination_path`) are grouped (section 7). Do not expect the two to match.
+
+### Pagination in the Pages report
+
+Each page of a listing is its own row in the Pages report: `/blog/`, `/blog/2/`, `/blog/3/`, and the same for blog categories, the podcast and the grantee directory. Only the event properties merge them (section 7, step 5). To get total traffic for a listing, add its paginated rows together yourself.
+
+### Trailing slashes before the relaunch
+
+Since 2 Sept 2026 every page URL ends in `/`; the build fails on an internal link without one. Data from before the relaunch may have the same page as two rows, `/about-us` and `/about-us/`. Merge them when you report on that period or compare it with later data.
 
 ---
 
@@ -158,7 +173,7 @@ The trade-off: destination cannot be filtered on directly. In return, the totals
 
 ### Path grouping
 
-1. **External links** go into named buckets if the domain matches one of: `tito`, `submittable`, `github`, `webmonetization`, `openpayments`, `rafiki`, `learn.interledger`, `wallet`, `slack`, `x`, `linkedin`, `youtube`, `instagram`, `facebook`, `mastodon`, `podcast_interledger`, `eventtia`, `hubspot`, `google`. All other domains → `other_external`.
+1. **External links** go into named buckets if the domain matches one of: `tito`, `submittable`, `github`, `webmonetization`, `openpayments`, `rafiki`, `learn_interledger`, `community_interledger`, `wallet`, `slack`, `x`, `linkedin`, `youtube`, `instagram`, `facebook`, `mastodon`, `podcast_interledger`, `eventtia`, `hubspot`, `google`. All other domains → `other_external`.
 2. **Internal links:** remove the protocol, `www` and any query parameters.
 3. Remove the locale prefix (`/es`). Filter by language with `lang` or Umami, not the path.
 4. Remove the literal `summit` and `hackathon` segments. Use `*_section` to tell the microsites apart.
