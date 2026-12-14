@@ -2,15 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { loadSettings, SettingsError } from '../src/settings.js';
 import { writeTempFile } from './helpers.js';
 
-const LOGIN_CONFIG = `
+const CONFIG = `
 umami:
   apiUrl: https://umami.example.com/api
-  auth: login
 `;
-const LOGIN_SECRETS = `
+const SECRETS = `
 umami:
-  username: reporter
-  password: not-a-real-password
+  apiKey: not-a-real-key
 `;
 
 function environment(config: string, secrets: string): NodeJS.ProcessEnv {
@@ -22,13 +20,13 @@ function environment(config: string, secrets: string): NodeJS.ProcessEnv {
 
 describe('loadSettings', () => {
   it('applies the defaults to a minimal config', () => {
-    expect(loadSettings(environment(LOGIN_CONFIG, LOGIN_SECRETS))).toEqual({
+    expect(loadSettings(environment(CONFIG, SECRETS))).toEqual({
       logging: { level: 'INFO', json: false },
       server: { transport: 'http', host: '127.0.0.1', port: 3000, allowedHosts: [] },
       umami: {
         apiUrl: 'https://umami.example.com/api',
         timeoutMs: 10_000,
-        credentials: { method: 'login', username: 'reporter', password: 'not-a-real-password' },
+        apiKey: 'not-a-real-key',
       },
     });
   });
@@ -45,10 +43,9 @@ server:
   allowedHosts: [mcp.example.com]
 umami:
   apiUrl: https://api.umami.example.com/v1
-  auth: apiKey
   timeoutMs: 500
 `;
-    const settings = loadSettings(environment(config, 'umami:\n  apiKey: not-a-real-key\n'));
+    const settings = loadSettings(environment(config, SECRETS));
     expect(settings.logging).toEqual({ level: 'DEBUG', json: true });
     expect(settings.server).toEqual({
       transport: 'stdio',
@@ -59,13 +56,13 @@ umami:
     expect(settings.umami).toEqual({
       apiUrl: 'https://api.umami.example.com/v1',
       timeoutMs: 500,
-      credentials: { method: 'apiKey', apiKey: 'not-a-real-key' },
+      apiKey: 'not-a-real-key',
     });
   });
 
   it('rejects a log level outside DEBUG, INFO, WARNING and ERROR', () => {
-    const config = `logging:\n  level: warn\n${LOGIN_CONFIG}`;
-    expect(() => loadSettings(environment(config, LOGIN_SECRETS))).toThrow(/logging\.level/);
+    const config = `logging:\n  level: warn\n${CONFIG}`;
+    expect(() => loadSettings(environment(config, SECRETS))).toThrow(/logging\.level/);
   });
 
   it('fails when the config file does not exist', () => {
@@ -74,55 +71,54 @@ umami:
   });
 
   it('fails when the config file is not valid YAML', () => {
-    expect(() => loadSettings(environment('umami: [', LOGIN_SECRETS))).toThrow(/not valid YAML/);
+    expect(() => loadSettings(environment('umami: [', SECRETS))).toThrow(/not valid YAML/);
   });
 
   it('rejects an unknown key, so a typo does not go unnoticed', () => {
-    const config = `${LOGIN_CONFIG}  timeout: 5\n`;
-    expect(() => loadSettings(environment(config, LOGIN_SECRETS))).toThrow(/timeout/);
+    const config = `${CONFIG}  timeout: 5\n`;
+    expect(() => loadSettings(environment(config, SECRETS))).toThrow(/timeout/);
   });
 
-  it('rejects an apiUrl with http on a remote host, where credentials would travel in clear', () => {
-    const config = LOGIN_CONFIG.replace('https://', 'http://');
-    expect(() => loadSettings(environment(config, LOGIN_SECRETS))).toThrow(/must use https/);
+  it('rejects an apiUrl with http on a remote host, where the API key would travel in clear', () => {
+    const config = CONFIG.replace('https://', 'http://');
+    expect(() => loadSettings(environment(config, SECRETS))).toThrow(/must use https/);
   });
 
   it.each(['http://localhost:3000/api', 'http://127.0.0.1/api', 'http://[::1]:3000/api'])(
     'accepts http on this machine: %s',
     (apiUrl) => {
-      const config = LOGIN_CONFIG.replace('https://umami.example.com/api', apiUrl);
-      expect(loadSettings(environment(config, LOGIN_SECRETS)).umami.apiUrl).toBe(apiUrl);
+      const config = CONFIG.replace('https://umami.example.com/api', apiUrl);
+      expect(loadSettings(environment(config, SECRETS)).umami.apiUrl).toBe(apiUrl);
     },
   );
 
   it('rejects an apiUrl with credentials in it, without printing them', () => {
-    const config = LOGIN_CONFIG.replace('https://', 'https://reporter:url-secret@');
-    expect(() => loadSettings(environment(config, LOGIN_SECRETS))).toThrow(
+    const config = CONFIG.replace('https://', 'https://reporter:url-secret@');
+    expect(() => loadSettings(environment(config, SECRETS))).toThrow(
       /must not contain credentials/,
     );
-    expect(() => loadSettings(environment(config, LOGIN_SECRETS))).not.toThrow(/url-secret/);
+    expect(() => loadSettings(environment(config, SECRETS))).not.toThrow(/url-secret/);
   });
 
   it('accepts the largest timeout Node timers support and rejects one more', () => {
-    const withTimeout = (timeoutMs: number) => `${LOGIN_CONFIG}  timeoutMs: ${String(timeoutMs)}\n`;
-    const largest = loadSettings(environment(withTimeout(2_147_483_647), LOGIN_SECRETS));
+    const withTimeout = (timeoutMs: number) => `${CONFIG}  timeoutMs: ${String(timeoutMs)}\n`;
+    const largest = loadSettings(environment(withTimeout(2_147_483_647), SECRETS));
     expect(largest.umami.timeoutMs).toBe(2_147_483_647);
-    expect(() => loadSettings(environment(withTimeout(2_147_483_648), LOGIN_SECRETS))).toThrow(
+    expect(() => loadSettings(environment(withTimeout(2_147_483_648), SECRETS))).toThrow(
       /timeoutMs/,
     );
   });
 
   it('rejects an API key that is not a valid header value', () => {
-    const config = LOGIN_CONFIG.replace('auth: login', 'auth: apiKey');
     const secrets = 'umami:\n  apiKey: "line\\nbreak"\n';
-    expect(() => loadSettings(environment(config, secrets))).toThrow(/umami\.apiKey/);
+    expect(() => loadSettings(environment(CONFIG, secrets))).toThrow(/umami\.apiKey/);
   });
 
   it('names the position of a YAML error without quoting the line', () => {
-    const secrets = 'umami:\n  username: reporter\n  password: [yaml-secret\n';
+    const secrets = 'umami:\n  apiKey: [yaml-secret\n';
     let message = '';
     try {
-      loadSettings(environment(LOGIN_CONFIG, secrets));
+      loadSettings(environment(CONFIG, secrets));
     } catch (error) {
       message = (error as Error).message;
     }
@@ -131,20 +127,18 @@ umami:
   });
 
   it('rejects an apiUrl that is not http or https', () => {
-    const config = LOGIN_CONFIG.replace('https://umami.example.com/api', 'ftp://umami.example.com');
-    expect(() => loadSettings(environment(config, LOGIN_SECRETS))).toThrow(SettingsError);
+    const config = CONFIG.replace('https://umami.example.com/api', 'ftp://umami.example.com');
+    expect(() => loadSettings(environment(config, SECRETS))).toThrow(SettingsError);
   });
 
   it('names a missing secret without printing the secrets', () => {
-    const secrets = 'umami:\n  username: reporter\n';
-    expect(() => loadSettings(environment(LOGIN_CONFIG, secrets))).toThrow(/umami\.password/);
+    expect(() => loadSettings(environment(CONFIG, 'umami: {}\n'))).toThrow(/umami\.apiKey/);
   });
 
   it('never puts a secret value in the error', () => {
-    const config = LOGIN_CONFIG.replace('auth: login', 'auth: apiKey');
     let message = '';
     try {
-      loadSettings(environment(config, 'umami:\n  apiKey: 12345\n'));
+      loadSettings(environment(CONFIG, 'umami:\n  apiKey: 12345\n'));
     } catch (error) {
       message = (error as Error).message;
     }

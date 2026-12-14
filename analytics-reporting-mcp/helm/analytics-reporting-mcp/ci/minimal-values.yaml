@@ -1,8 +1,6 @@
 config:
   umami:
     apiUrl: https://umami.example.com/api
-    auth: login
 secret:
   umami:
-    username: reporter
-    password: not-a-real-password
+    apiKey: not-a-real-key

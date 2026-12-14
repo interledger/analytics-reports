@@ -8,10 +8,10 @@ An MCP server that will pull predefined datasets from the Umami API, so reports 
 
 | Tool | What it does |
 | --- | --- |
-| `isUmamiConnected` | Checks that the Umami API can be reached and accepts the configured credentials. Returns `reachable`, `authenticated`, `apiUrl` and a one-line `message`. A failed check is a normal result, not an error. |
+| `isUmamiConnected` | Checks that the Umami API can be reached and accepts the configured API key. Returns `reachable`, `authenticated`, `apiUrl` and a one-line `message`. A failed check is a normal result, not an error. |
 | `getVersion` | Returns the server's `name` and `version`. A released image reports its release version. A local build reports `0.0.0-dev`. |
 
-Both tools only read. `isUmamiConnected` logs in (with `auth: login`), then reads the current user (`GET /me`). Only a reachable Umami that accepts the credentials answers with a user. The check does not follow redirects, so the credentials go only to the configured URL.
+Both tools only read. `isUmamiConnected` reads the current user (`GET /me`) with the API key. Only a reachable Umami that accepts the key answers with a user. The check does not follow redirects, so the key goes only to the configured URL.
 
 ## Configuration
 
@@ -19,12 +19,12 @@ The server reads two YAML files when it starts. It refuses to start if either fi
 
 | File | Environment variable | Example | What it holds |
 | --- | --- | --- | --- |
-| Config | `CONFIG_FILE` (default `config.yaml`) | [`config.example.yaml`](config.example.yaml) | Logging, transport, listen address, Umami API URL and auth method |
-| Secrets | `SECRETS_FILE` (default `secrets.yaml`) | [`secrets.example.yaml`](secrets.example.yaml) | Umami username and password, or API key |
+| Config | `CONFIG_FILE` (default `config.yaml`) | [`config.example.yaml`](config.example.yaml) | Logging, transport, listen address and Umami API URL |
+| Secrets | `SECRETS_FILE` (default `secrets.yaml`) | [`secrets.example.yaml`](secrets.example.yaml) | Umami API key |
 
 These two paths are the only environment variables ([`.env.example`](.env.example)). `config.yaml`, `secrets.yaml` and `.env` are gitignored.
 
-`umami.apiUrl` must use `https`. Plain `http` is allowed only for `localhost`, `127.0.0.1` and `[::1]`, because the credentials are sent to this URL. It must not hold a username or password. If Umami answers with a redirect, set `apiUrl` to the final URL.
+`umami.apiUrl` must use `https`. Plain `http` is allowed only for `localhost`, `127.0.0.1` and `[::1]`, because the API key is sent to this URL. It must not hold credentials (`user:password@`). If Umami answers with a redirect, set `apiUrl` to the final URL.
 
 Logging uses [pino](https://getpino.io). It writes to stderr.
 
@@ -33,10 +33,7 @@ Logging uses [pino](https://getpino.io). It writes to stderr.
 
 Fields named `password`, `apiKey`, `token`, `authorization` or `x-umami-api-key` are logged as `[redacted]`.
 
-Umami auth methods:
-
-- **`login`**: for a self-hosted Umami, such as `https://uwa.interledger.org/api`. The server logs in with a username and password. Use a view-only Umami user.
-- **`apiKey`**: for Umami Cloud (`https://api.umami.is/v1`). The server sends the key in the `x-umami-api-key` header.
+The server authenticates to Umami with an API key only, sent in the `x-umami-api-key` header. Use the key of a view-only Umami user.
 
 Transports:
 
@@ -53,7 +50,7 @@ You need Node.js 24 or later (the image runs Node.js 26, see [`.nvmrc`](.nvmrc))
 cd analytics-reporting-mcp
 npm ci
 cp config.example.yaml config.yaml
-cp secrets.example.yaml secrets.yaml   # then fill in the Umami credentials
+cp secrets.example.yaml secrets.yaml   # then fill in the Umami API key
 npm run dev                            # or: npm run build && npm start
 ```
 

@@ -28,14 +28,8 @@ export const silentLogger: Logger = createLogger(
   memoryDestination(),
 );
 
-export const loginSettings: UmamiSettings = {
+export const umamiSettings: UmamiSettings = {
   apiUrl: 'https://umami.example.com/api',
   timeoutMs: 1_000,
-  credentials: { method: 'login', username: 'reporter', password: 'not-a-real-password' },
-};
-
-export const apiKeySettings: UmamiSettings = {
-  apiUrl: 'https://api.umami.example.com/v1',
-  timeoutMs: 1_000,
-  credentials: { method: 'apiKey', apiKey: 'not-a-real-key' },
+  apiKey: 'not-a-real-key',
 };

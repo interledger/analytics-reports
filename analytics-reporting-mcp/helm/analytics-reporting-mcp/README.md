@@ -12,7 +12,7 @@ The chart version and the image version are always the same. With no image tag s
 | `config.logging` | `level` (`DEBUG`, `INFO`, `WARNING` or `ERROR`) and `json`. `json: true` (the default here) writes JSON lines for Google Cloud Logging. |
 | `config.server.port` | The container port. The chart builds the port named `http` from it. |
 | `config.server.transport` | Must be `http`. |
-| `secret` | The server's secrets file, held in a Secret: `umami.username` and `umami.password`, or `umami.apiKey`. |
+| `secret` | The server's secrets file, held in a Secret: `umami.apiKey`. |
 | `secretsExternal` | Name of an existing Secret with a `secrets.yaml` key, used instead of `secret`. |
 | `app` | The component values of the [`common`](https://github.com/interledger/charts) library chart: replicas, image, resources, probes, extra env, volumes, scheduling. |
 

@@ -1,9 +1,9 @@
 import { z } from 'zod';
-import { HEADER_TOKEN, type UmamiSettings } from '../settings.js';
+import type { UmamiSettings } from '../settings.js';
 
 export const umamiConnectionStatusSchema = z.object({
   reachable: z.boolean().describe('Umami answered over HTTP.'),
-  authenticated: z.boolean().describe('Umami accepted the configured credentials.'),
+  authenticated: z.boolean().describe('Umami accepted the configured API key.'),
   apiUrl: z.string().describe('The Umami API the server is configured for.'),
   message: z.string().describe('What the probe found, in one sentence.'),
 });
@@ -13,17 +13,9 @@ export type UmamiConnectionStatus = z.infer<typeof umamiConnectionStatusSchema>;
 export type Fetch = typeof fetch;
 
 const API_KEY_HEADER = 'x-umami-api-key';
-const LOGIN_PATH = 'auth/login';
 const CURRENT_USER_PATH = 'me';
-const loginResponseSchema = z.object({ token: z.string().regex(HEADER_TOKEN) });
 const currentUserResponseSchema = z.object({ user: z.object({ id: z.string().min(1) }) });
 const FETCH_FAILED = 'fetch failed';
-
-interface UmamiRequest {
-  method?: 'GET' | 'POST';
-  headers?: Record<string, string>;
-  body?: string;
-}
 
 class UmamiHttpError extends Error {
   constructor(
@@ -45,55 +37,25 @@ class UmamiHttpError extends Error {
 // Umami answered, but not with what its API returns.
 class UnexpectedAnswerError extends Error {}
 
-// Logs in when the server is configured for login, then reads the current
-// user: only a reachable Umami that accepts the credentials answers with one.
+// Reads the current user with the API key: only a reachable Umami that accepts
+// the key answers with one.
 export async function checkUmamiConnection(
   umami: UmamiSettings,
   fetchImpl: Fetch = fetch,
 ): Promise<UmamiConnectionStatus> {
   try {
-    const headers = await authenticationHeaders(umami, fetchImpl);
-    const currentUser = await requestJson(umami, CURRENT_USER_PATH, { headers }, fetchImpl);
+    const currentUser = await requestJson(umami, CURRENT_USER_PATH, fetchImpl);
     parseAnswer(currentUserResponseSchema, currentUser, 'Umami answered /me without a user.');
-    return status(umami, true, true, 'Umami is reachable and accepted the credentials.');
+    return status(umami, true, true, 'Umami is reachable and accepted the API key.');
   } catch (error) {
     return statusFromError(umami, error);
   }
 }
 
-async function authenticationHeaders(
-  umami: UmamiSettings,
-  fetchImpl: Fetch,
-): Promise<Record<string, string>> {
-  const { credentials } = umami;
-  if (credentials.method === 'apiKey') {
-    return { [API_KEY_HEADER]: credentials.apiKey };
-  }
-  const body = JSON.stringify({ username: credentials.username, password: credentials.password });
-  const response = await requestJson(
-    umami,
-    LOGIN_PATH,
-    { method: 'POST', headers: { 'content-type': 'application/json' }, body },
-    fetchImpl,
-  );
-  const { token } = parseAnswer(
-    loginResponseSchema,
-    response,
-    'Umami answered the login without a valid token.',
-  );
-  return { authorization: `Bearer ${token}` };
-}
-
-async function requestJson(
-  umami: UmamiSettings,
-  path: string,
-  init: UmamiRequest,
-  fetchImpl: Fetch,
-): Promise<unknown> {
+async function requestJson(umami: UmamiSettings, path: string, fetchImpl: Fetch): Promise<unknown> {
   const response = await fetchImpl(endpointUrl(umami.apiUrl, path), {
-    ...init,
-    headers: { accept: 'application/json', ...init.headers },
-    // A redirect could carry the API key header or the login body to another origin.
+    headers: { accept: 'application/json', [API_KEY_HEADER]: umami.apiKey },
+    // A redirect could carry the API key header to another origin.
     redirect: 'manual',
     signal: AbortSignal.timeout(umami.timeoutMs),
   });
@@ -148,7 +110,7 @@ function status(
 
 function httpErrorMessage(error: UmamiHttpError): string {
   if (error.isRejection) {
-    return `Umami rejected the credentials (${error.message}).`;
+    return `Umami rejected the API key (${error.message}).`;
   }
   if (error.isRedirect) {
     return `Umami answered with a redirect (${error.message}). Set apiUrl to the final URL.`;

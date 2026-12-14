@@ -24,16 +24,15 @@ tests:
               transport: http
             umami:
               apiUrl: https://umami.example.com/api
-              auth: login
               timeoutMs: 10000
 
   - it: keeps an explicit setting
     set:
-      config.umami.auth: apiKey
+      config.umami.timeoutMs: 500
     asserts:
       - matchRegex:
           path: data["config.yaml"]
-          pattern: '(?m)^  auth: apiKey$'
+          pattern: '(?m)^  timeoutMs: 500$'
 
   - it: fails for a transport other than http
     set:

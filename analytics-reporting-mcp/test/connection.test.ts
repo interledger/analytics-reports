@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { checkUmamiConnection, type Fetch } from '../src/umami/connection.js';
-import { apiKeySettings, loginSettings } from './helpers.js';
+import { umamiSettings } from './helpers.js';
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -18,88 +18,58 @@ function requestOf(fetchMock: ReturnType<typeof vi.fn<Fetch>>, call: number) {
 }
 
 describe('checkUmamiConnection', () => {
-  it('logs in, then reads the current user with the token', async () => {
-    const fetchMock = vi
-      .fn<Fetch>()
-      .mockResolvedValueOnce(jsonResponse(200, { token: 'session-token' }))
-      .mockResolvedValueOnce(jsonResponse(200, CURRENT_USER));
+  it('reads the current user with the API key header', async () => {
+    const fetchMock = vi.fn<Fetch>().mockResolvedValueOnce(jsonResponse(200, CURRENT_USER));
 
-    const status = await checkUmamiConnection(loginSettings, fetchMock);
+    const status = await checkUmamiConnection(umamiSettings, fetchMock);
 
     expect(status).toEqual({
       reachable: true,
       authenticated: true,
       apiUrl: 'https://umami.example.com/api',
-      message: 'Umami is reachable and accepted the credentials.',
+      message: 'Umami is reachable and accepted the API key.',
     });
-    const login = requestOf(fetchMock, 0);
-    expect(login.url).toBe('https://umami.example.com/api/auth/login');
-    expect(login.init.method).toBe('POST');
-    expect(JSON.parse(login.init.body as string)).toEqual({
-      username: 'reporter',
-      password: 'not-a-real-password',
-    });
-    const me = requestOf(fetchMock, 1);
-    expect(me.url).toBe('https://umami.example.com/api/me');
-    expect(me.init.headers).toMatchObject({ authorization: 'Bearer session-token' });
-  });
-
-  it('sends the API key header and does not log in', async () => {
-    const fetchMock = vi.fn<Fetch>().mockResolvedValueOnce(jsonResponse(200, CURRENT_USER));
-
-    const status = await checkUmamiConnection(apiKeySettings, fetchMock);
-
-    expect(status.authenticated).toBe(true);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const me = requestOf(fetchMock, 0);
-    expect(me.url).toBe('https://api.umami.example.com/v1/me');
+    expect(me.url).toBe('https://umami.example.com/api/me');
     expect(me.init.headers).toMatchObject({ 'x-umami-api-key': 'not-a-real-key' });
   });
 
-  it('reports rejected credentials as reachable but not authenticated', async () => {
+  it('reports a rejected API key as reachable but not authenticated', async () => {
     const fetchMock = vi.fn<Fetch>().mockResolvedValueOnce(jsonResponse(401, {}));
 
-    const status = await checkUmamiConnection(loginSettings, fetchMock);
+    const status = await checkUmamiConnection(umamiSettings, fetchMock);
 
     expect(status).toMatchObject({ reachable: true, authenticated: false });
-    expect(status.message).toMatch(/rejected the credentials/);
+    expect(status.message).toMatch(/rejected the API key/);
   });
 
   it('reports a server error as reachable but not authenticated', async () => {
     const fetchMock = vi.fn<Fetch>().mockResolvedValueOnce(jsonResponse(503, {}));
 
-    const status = await checkUmamiConnection(apiKeySettings, fetchMock);
+    const status = await checkUmamiConnection(umamiSettings, fetchMock);
 
     expect(status).toMatchObject({ reachable: true, authenticated: false });
     expect(status.message).toMatch(/HTTP 503/);
   });
 
-  it('reports a login answer without a token', async () => {
-    const fetchMock = vi.fn<Fetch>().mockResolvedValueOnce(jsonResponse(200, {}));
-
-    const status = await checkUmamiConnection(loginSettings, fetchMock);
-
-    expect(status).toMatchObject({ reachable: true, authenticated: false });
-    expect(status.message).toMatch(/without a valid token/);
-  });
-
   it('reports a current-user answer without a user, so unrelated JSON does not pass', async () => {
     const fetchMock = vi.fn<Fetch>().mockResolvedValueOnce(jsonResponse(200, { status: 'ok' }));
 
-    const status = await checkUmamiConnection(apiKeySettings, fetchMock);
+    const status = await checkUmamiConnection(umamiSettings, fetchMock);
 
     expect(status).toMatchObject({ reachable: true, authenticated: false });
     expect(status.message).toBe('Umami answered /me without a user.');
   });
 
-  it('does not follow a redirect, so credentials stay on the configured origin', async () => {
+  it('does not follow a redirect, so the API key stays on the configured origin', async () => {
     const redirect = new Response(null, {
       status: 307,
       headers: { location: 'https://elsewhere.example.com/api/me' },
     });
     const fetchMock = vi.fn<Fetch>().mockResolvedValueOnce(redirect);
 
-    const status = await checkUmamiConnection(apiKeySettings, fetchMock);
+    const status = await checkUmamiConnection(umamiSettings, fetchMock);
 
     expect(requestOf(fetchMock, 0).init.redirect).toBe('manual');
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -110,7 +80,7 @@ describe('checkUmamiConnection', () => {
   it('reports an answer that is not JSON', async () => {
     const fetchMock = vi.fn<Fetch>().mockResolvedValueOnce(new Response('<html>'));
 
-    const status = await checkUmamiConnection(apiKeySettings, fetchMock);
+    const status = await checkUmamiConnection(umamiSettings, fetchMock);
 
     expect(status).toMatchObject({ reachable: true, authenticated: false });
     expect(status.message).toMatch(/not JSON/);
@@ -122,7 +92,7 @@ describe('checkUmamiConnection', () => {
       .fn<Fetch>()
       .mockRejectedValueOnce(new TypeError('fetch failed', { cause }));
 
-    const status = await checkUmamiConnection(apiKeySettings, fetchMock);
+    const status = await checkUmamiConnection(umamiSettings, fetchMock);
 
     expect(status).toMatchObject({ reachable: false, authenticated: false });
     expect(status.message).toBe(
@@ -134,7 +104,7 @@ describe('checkUmamiConnection', () => {
     const timeout = new DOMException('The operation timed out.', 'TimeoutError');
     const fetchMock = vi.fn<Fetch>().mockRejectedValueOnce(timeout);
 
-    const status = await checkUmamiConnection(apiKeySettings, fetchMock);
+    const status = await checkUmamiConnection(umamiSettings, fetchMock);
 
     expect(status).toMatchObject({ reachable: false, authenticated: false });
     expect(status.message).toBe('Umami did not answer within 1000 ms.');
@@ -146,7 +116,7 @@ describe('checkUmamiConnection', () => {
     );
     const fetchMock = vi.fn<Fetch>().mockRejectedValueOnce(headerError);
 
-    const status = await checkUmamiConnection(apiKeySettings, fetchMock);
+    const status = await checkUmamiConnection(umamiSettings, fetchMock);
 
     expect(status.message).toBe('Umami cannot be reached: the request failed.');
     expect(JSON.stringify(status)).not.toContain('not-a-real-key');
@@ -155,8 +125,8 @@ describe('checkUmamiConnection', () => {
   it('never puts a credential in the result', async () => {
     const fetchMock = vi.fn<Fetch>().mockResolvedValueOnce(jsonResponse(401, {}));
 
-    const status = await checkUmamiConnection(loginSettings, fetchMock);
+    const status = await checkUmamiConnection(umamiSettings, fetchMock);
 
-    expect(JSON.stringify(status)).not.toContain('not-a-real-password');
+    expect(JSON.stringify(status)).not.toContain('not-a-real-key');
   });
 });
