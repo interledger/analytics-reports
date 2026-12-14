@@ -1,14 +1,14 @@
 # git-cliff configuration for the analytics-reporting-mcp release.
 # scripts/next-version.sh computes the next version with it, and the release
 # workflow writes the GitHub release notes with it. Only commits that touch
-# this folder count.
+# this folder or the context folder count: the image carries both.
 
 [git]
 conventional_commits = true
 # A commit without a conventional message still changes the server, so it
 # still counts as a patch.
 filter_unconventional = false
-include_paths = ["analytics-reporting-mcp/**"]
+include_paths = ["analytics-reporting-mcp/**", "context/**"]
 tag_pattern = "^analytics-reporting-mcp-v[0-9]+\\.[0-9]+\\.[0-9]+$"
 sort_commits = "oldest"
 commit_parsers = [

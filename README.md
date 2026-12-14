@@ -19,7 +19,7 @@ This project automates that work. It pulls data from Umami, uses AI to analyse i
 **F.A.B** (Frontend Assistant Bot) is the agent in Slack. Anyone can talk to it in `#no-more-manualytics`. F.A.B is a [Hermes Agent](https://github.com/NousResearch/hermes-agent) with several profiles, one for each job. The `analyticsbot` profile answers in `#no-more-manualytics` and uses two MCP servers:
 
 - **Umami MCP:** Umami's official MCP server. It gives direct, read-only access to the Umami data, to answer questions in the channel.
-- **`analytics-reporting-mcp`:** this repo's MCP server. It returns predefined datasets and generates a report from a predefined template.
+- **`analytics-reporting-mcp`:** this repo's MCP server. It returns predefined datasets, serves the [context files](#context-files), and generates a report from a predefined template.
 
 ```mermaid
 flowchart LR
@@ -36,7 +36,7 @@ flowchart LR
 
     llm["LLM"]
     umamiMcp["Umami MCP<br/>Umami's official server"]
-    reportMcp["analytics-reporting-mcp<br/>datasets and report templates"]
+    reportMcp["analytics-reporting-mcp<br/>datasets, context and report templates"]
     umami[("Umami<br/>interledger.org analytics")]
 
     people -- "ask questions" --> channel
@@ -44,7 +44,7 @@ flowchart LR
     cron -- "generate the report" --> profile
     profile <-->|"write the report sections"| llm
     profile -- "ad hoc questions" --> umamiMcp
-    profile -- "datasets, report from a template" --> reportMcp
+    profile -- "datasets, context, report from a template" --> reportMcp
     umamiMcp --> umami
     reportMcp -- "Umami API" --> umami
     profile -- "answers, reports" --> channel
@@ -77,7 +77,7 @@ Each scheduled report follows these steps. See [Architecture](#architecture) for
 
 1. **Schedule:** a Hermes cron job tells F.A.B to generate a predefined report.
 2. **Collect:** F.A.B gets the report's dataset for the reporting periods from `analytics-reporting-mcp`, which reads it from the Umami API.
-3. **Analyse:** the LLM writes the report's sections from the dataset and the context files, and returns them as structured data.
+3. **Analyse:** F.A.B gets the context for the site and period from `analytics-reporting-mcp`. The LLM writes the report's sections from the dataset and the context, and returns them as structured data.
 4. **Check:** every figure in the sections must match the dataset. _TBD:_ where this check runs.
 5. **Write up:** `analytics-reporting-mcp` generates the report from its predefined template and the sections.
 6. **Deliver:** F.A.B posts the report to the configured Slack channel, where anyone can follow it.
@@ -87,6 +87,8 @@ The datasets and the report templates live in this repo, in `analytics-reporting
 ## Context files
 
 The `context/` folder holds background the AI needs to read the data correctly. Raw Umami numbers don't explain themselves, so these files tell the analysis what the data means.
+
+`analytics-reporting-mcp` carries the folder in its image and serves it to F.A.B: each file is an MCP resource, and the `getReportContext` tool returns the files for one site and reporting period. A change to the folder releases a new version of the server, and the frontend environment picks it up automatically. A file whose frontmatter is not valid fails the pull request's checks. See [the server's README](analytics-reporting-mcp/README.md#resources).
 
 ### Umami event schema
 
@@ -151,7 +153,7 @@ analytics-reports/
 
 ### Analytics reporting MCP server
 
-[`analytics-reporting-mcp/`](analytics-reporting-mcp/) is a TypeScript MCP server that will pull predefined datasets from the Umami API for the reports, and generate a report from a predefined template. Today it is a skeleton with two tools: `isUmamiConnected` checks that Umami can be reached and accepts the credentials, and `getVersion` returns the server version. It is configured with YAML files and ships as a Docker image and a Helm chart.
+[`analytics-reporting-mcp/`](analytics-reporting-mcp/) is a TypeScript MCP server that will pull predefined datasets from the Umami API for the reports, and generate a report from a predefined template. Today it has three tools: `isUmamiConnected` checks that Umami can be reached and accepts the credentials, `getVersion` returns the server version, and `getReportContext` returns the context files for a site and reporting period. It also serves every context file as an MCP resource. It is configured with YAML files and ships as a Docker image and a Helm chart.
 
 Every merge to `main` that changes the folder releases a new version. The version comes from the conventional commits (`feat:` bumps the minor version, `fix:` and other changes the patch version, a breaking change the major version), and the image and the chart always share it. The release workflow can also be run by hand to release a patch.
 

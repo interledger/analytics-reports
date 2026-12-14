@@ -3,9 +3,9 @@
 # or prints nothing when there is nothing to release.
 #
 #   auto   bump from the conventional commits that touch analytics-reporting-mcp/
-#          since the last release: breaking change major, feat minor, anything
+#          or context/ since the last release: breaking change major, feat minor, anything
 #          else patch.
-#   patch  as auto, but release a patch when no commit touched the folder.
+#   patch  as auto, but release a patch when no commit touched the folders.
 #
 # Usage: scripts/next-version.sh [auto|patch]
 set -euo pipefail

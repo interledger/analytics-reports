@@ -1,5 +1,9 @@
 # syntax=docker/dockerfile:1
 
+# The context folder of the repository is a named build context, so the image
+# carries the context of its own commit. Build it from the repository root:
+#   docker build --build-context context=context analytics-reporting-mcp
+
 ARG NODE_IMAGE=node:26-alpine
 
 # The output is plain JavaScript, so every stage but the last runs on the
@@ -31,6 +35,7 @@ WORKDIR /app
 COPY --from=production-dependencies /app/package.json ./
 COPY --from=production-dependencies /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
+COPY --from=context . ./context
 USER 1337:1337
 EXPOSE 3000
 CMD ["node", "dist/main.js"]

@@ -24,6 +24,14 @@ server:
     - localhost
     - 127.0.0.1
 
+context:
+  # The context folder of the repository. The image holds it at /app/context,
+  # the default.
+  directory: ../context
+  # A dated document, such as a newsletter, belongs to a report when it was sent
+  # in the reporting period or this many days before it.
+  lookbackDays: 31
+
 umami:
   # The Umami API root: https://<umami-host>/api for a self-hosted Umami,
   # https://api.umami.is/v1 for Umami Cloud. It must use https (http only for

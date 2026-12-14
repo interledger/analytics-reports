@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createLogger } from '../src/logger.js';
 import { createServerFactory } from '../src/server.js';
 import type { UmamiConnectionStatus } from '../src/umami/connection.js';
-import { memoryDestination } from './helpers.js';
+import { contextSource, memoryDestination, NEWSLETTER } from './helpers.js';
 
 const VERSION = { name: 'analytics-reporting-mcp', version: '1.2.3' };
 const CONNECTED: UmamiConnectionStatus = {
@@ -25,6 +25,7 @@ async function connectedClient(
   const factory = createServerFactory({
     version: VERSION,
     checkUmamiConnection,
+    context: contextSource(),
     logger: createLogger({ level: 'DEBUG', json: true }, destination),
   });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
@@ -45,10 +46,96 @@ describe('MCP server', () => {
     expect(client.getServerVersion()).toMatchObject(VERSION);
   });
 
-  it('lists the getVersion and isUmamiConnected tools', async () => {
+  it('lists its tools', async () => {
     const client = await connectedClient();
     const { tools } = await client.listTools();
-    expect(tools.map((tool) => tool.name).sort()).toEqual(['getVersion', 'isUmamiConnected']);
+    expect(tools.map((tool) => tool.name).sort()).toEqual([
+      'getReportContext',
+      'getVersion',
+      'isUmamiConnected',
+    ]);
+  });
+
+  it('lists each context file as a resource', async () => {
+    const client = await connectedClient();
+    const { resources } = await client.listResources();
+    expect(resources.map((resource) => resource.uri)).toEqual([
+      'context:///example-org/guide.md',
+      'context:///example-org/newsletter/2026-11.md',
+      'context:///other-org/guide.md',
+      'context:///umami.md',
+    ]);
+    expect(resources[1]).toMatchObject({
+      name: 'example-org/newsletter/2026-11.md',
+      title: 'Newsletter, November 2026',
+      description: 'The grant opens.',
+      mimeType: 'text/markdown',
+    });
+  });
+
+  it('reads a context resource', async () => {
+    const client = await connectedClient();
+    const uri = 'context:///example-org/newsletter/2026-11.md';
+    const { contents } = await client.readResource({ uri });
+    expect(contents).toEqual([{ uri, mimeType: 'text/markdown', text: NEWSLETTER }]);
+  });
+
+  it('answers getReportContext with the documents for the site and period', async () => {
+    const client = await connectedClient();
+    const result = await client.callTool({
+      name: 'getReportContext',
+      arguments: { site: 'example-org', from: '2026-12-01', to: '2026-12-14' },
+    });
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({
+      site: 'example-org',
+      from: '2026-12-01',
+      to: '2026-12-14',
+      lookbackDays: 31,
+      documents: [
+        { path: 'example-org/guide.md', title: 'Example site guide' },
+        {
+          path: 'example-org/newsletter/2026-11.md',
+          uri: 'context:///example-org/newsletter/2026-11.md',
+          sentAt: '2026-11-19T19:02:38Z',
+          text: NEWSLETTER,
+        },
+        { path: 'umami.md', title: 'Umami' },
+      ],
+    });
+  });
+
+  it('answers getReportContext for an unknown site with the known sites', async () => {
+    const client = await connectedClient();
+    const result = await client.callTool({
+      name: 'getReportContext',
+      arguments: { site: 'nowhere', from: '2026-12-01', to: '2026-12-14' },
+    });
+    expect(result.isError).toBe(true);
+    expect(result.content).toEqual([
+      {
+        type: 'text',
+        text: 'Unknown site nowhere. The sites with context are: example-org, other-org.',
+      },
+    ]);
+  });
+
+  it('answers getReportContext for a period that ends before it starts', async () => {
+    const client = await connectedClient();
+    const result = await client.callTool({
+      name: 'getReportContext',
+      arguments: { site: 'example-org', from: '2026-12-14', to: '2026-12-01' },
+    });
+    expect(result.isError).toBe(true);
+  });
+
+  it('rejects a getReportContext date that is not YYYY-MM-DD', async () => {
+    const client = await connectedClient();
+    const result = await client.callTool({
+      name: 'getReportContext',
+      arguments: { site: 'example-org', from: '1 December', to: '2026-12-14' },
+    });
+    expect(result.isError).toBe(true);
   });
 
   it('answers getVersion with the server version', async () => {

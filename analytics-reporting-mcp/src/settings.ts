@@ -8,6 +8,11 @@ const DEFAULT_CONFIG_FILE = 'config.yaml';
 const DEFAULT_SECRETS_FILE = 'secrets.yaml';
 const DEFAULT_PORT = 3000;
 const DEFAULT_UMAMI_TIMEOUT_MS = 10_000;
+// Where the image holds the repository's context folder. See the Dockerfile.
+const DEFAULT_CONTEXT_DIRECTORY = '/app/context';
+// A newsletter can still drive traffic weeks after it is sent.
+const DEFAULT_CONTEXT_LOOKBACK_DAYS = 31;
+const MAX_CONTEXT_LOOKBACK_DAYS = 366;
 // The largest delay Node timers accept; a larger value fires after about 1 ms.
 const MAX_TIMEOUT_MS = 2_147_483_647;
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
@@ -47,10 +52,23 @@ const loggingSchema = z
   })
   .strict();
 
+const contextSchema = z
+  .object({
+    directory: z.string().min(1).default(DEFAULT_CONTEXT_DIRECTORY),
+    lookbackDays: z
+      .number()
+      .int()
+      .min(0)
+      .max(MAX_CONTEXT_LOOKBACK_DAYS)
+      .default(DEFAULT_CONTEXT_LOOKBACK_DAYS),
+  })
+  .strict();
+
 const configFileSchema = z
   .object({
     logging: loggingSchema.prefault({}),
     server: serverSchema.prefault({}),
+    context: contextSchema.prefault({}),
     umami: z
       .object({
         apiUrl: umamiApiUrlSchema,
@@ -77,6 +95,8 @@ export type LoggingSettings = ConfigFile['logging'];
 
 export type ServerSettings = ConfigFile['server'];
 
+export type ContextSettings = ConfigFile['context'];
+
 export interface UmamiSettings {
   apiUrl: string;
   timeoutMs: number;
@@ -86,6 +106,7 @@ export interface UmamiSettings {
 export interface Settings {
   logging: LoggingSettings;
   server: ServerSettings;
+  context: ContextSettings;
   umami: UmamiSettings;
 }
 
@@ -100,6 +121,7 @@ export function loadSettings(environment: NodeJS.ProcessEnv = process.env): Sett
   return {
     logging: config.logging,
     server: config.server,
+    context: config.context,
     umami: {
       apiUrl: config.umami.apiUrl,
       timeoutMs: config.umami.timeoutMs,
