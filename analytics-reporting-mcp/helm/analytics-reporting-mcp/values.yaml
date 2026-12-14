@@ -1,0 +1,97 @@
+# The config file of the server, held in a ConfigMap. The server validates it,
+# and the secrets file, when it starts and does not start if either is not
+# valid. See config.example.yaml in the server's folder for every setting.
+config:
+  logLevel: info
+  server:
+    # The chart runs the http transport only.
+    transport: http
+    host: 0.0.0.0
+    # The container port. The chart's port named http uses it.
+    port: 3000
+    # Host headers the MCP endpoint accepts. Empty accepts any Host.
+    allowedHosts: []
+  umami:
+    # The Umami API root: https://<umami-host>/api for a self-hosted Umami,
+    # https://api.umami.is/v1 for Umami Cloud.
+    apiUrl: ""
+    # login: username and password (self-hosted). apiKey: API key (Umami Cloud).
+    auth: login
+    timeoutMs: 10000
+
+# Name of an existing Secret to mount instead of the one the chart creates. It
+# must hold the secrets file under a `secrets.yaml` key; `secret` is then
+# ignored.
+secretsExternal: ""
+# The secrets file of the server, held in a Secret. Use a read-only Umami user.
+secret:
+  umami:
+    # For auth: login.
+    username: ""
+    password: ""
+    # For auth: apiKey.
+    # apiKey: ""
+
+app:
+  name: ""
+  enabled: true
+  replicaCount: 1
+  # No tag: it defaults to the chart's appVersion, which is the image version.
+  image:
+    repository: ghcr.io/interledger
+    name: analytics-reporting-mcp
+  imagePullPolicy: IfNotPresent
+  # The port named http is built from config.server.port. List other ports here.
+  ports: []
+  service:
+    name: service
+    type: ClusterIP
+    ports:
+      - name: http
+        port: 80
+        targetPort: http
+        protocol: TCP
+    annotations: {}
+  livenessProbe:
+    initialDelaySeconds: 5
+    periodSeconds: 10
+    httpGet:
+      path: /healthz
+      port: http
+  readinessProbe:
+    initialDelaySeconds: 5
+    periodSeconds: 5
+    httpGet:
+      path: /healthz
+      port: http
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 256Mi
+  # Added after NODE_ENV, CONFIG_FILE and SECRETS_FILE.
+  env: []
+  # Added after the config and secrets mounts.
+  volumeMounts: []
+  volumes: []
+  serviceAccount: {}
+  autoscaling: {}
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+securityContext:
+  capabilities:
+    drop:
+      - ALL
+  runAsUser: 1337
+  runAsNonRoot: true
+  readOnlyRootFilesystem: true
+  allowPrivilegeEscalation: false
+
+podSecurityContext:
+  fsGroup: 1337
+  seccompProfile:
+    type: RuntimeDefault

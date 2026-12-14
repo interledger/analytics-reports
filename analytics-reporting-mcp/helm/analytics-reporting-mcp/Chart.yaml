@@ -1,0 +1,16 @@
+apiVersion: v2
+name: analytics-reporting-mcp
+description: MCP server that reads predefined datasets from Umami for analytics reports.
+home: https://github.com/interledger/analytics-reports
+type: application
+
+# Placeholders for local development and `helm lint`. The release workflow
+# packages the chart with --version and --app-version set to the released
+# version, so the chart and the image always carry the same version.
+version: 0.0.0-dev
+appVersion: "0.0.0-dev"
+
+dependencies:
+  - name: common
+    version: 0.11.0
+    repository: oci://ghcr.io/interledger/charts

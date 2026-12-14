@@ -1,0 +1,13 @@
+{{- if .Values.app.enabled }}
+{{- if ne (.Values.config.server.transport | default "http") "http" }}
+{{- fail "config.server.transport must be http: the chart serves MCP over HTTP" }}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "analytics-reporting-mcp.configMapName" . }}
+  {{- include "common.metadata" (list . .Values.app) | nindent 2 }}
+data:
+  config.yaml: |
+    {{- toYaml .Values.config | nindent 4 }}
+{{- end }}

@@ -1,0 +1,37 @@
+{{- define "analytics-reporting-mcp.deployment" -}}
+{{- $top := first . }}
+spec:
+  template:
+    metadata:
+      annotations:
+        analytics-reporting-mcp-config-sha256: {{ $top.Values.config | toJson | sha256sum | quote }}
+        {{- if not $top.Values.secretsExternal }}
+        analytics-reporting-mcp-secret-sha256: {{ $top.Values.secret | toJson | sha256sum | quote }}
+        {{- end }}
+{{- end }}
+{{- if .Values.app.enabled }}
+{{- $app := deepCopy .Values.app }}
+{{- $port := .Values.config.server.port | default 3000 | int }}
+{{- range .Values.app.ports }}
+{{- if eq .name "http" }}{{ fail "app.ports must not contain a port named http: set config.server.port" }}{{ end }}
+{{- end }}
+{{- $httpPort := dict "name" "http" "containerPort" $port "protocol" "TCP" }}
+{{- $_ := set $app "ports" (prepend (.Values.app.ports | default list) $httpPort) }}
+{{- $env := list
+  (dict "name" "NODE_ENV" "value" "production")
+  (dict "name" "CONFIG_FILE" "value" "/etc/analytics-reporting-mcp/config/config.yaml")
+  (dict "name" "SECRETS_FILE" "value" "/etc/analytics-reporting-mcp/secrets/secrets.yaml")
+}}
+{{- $_ := set $app "env" (concat $env (.Values.app.env | default list)) }}
+{{- $volumeMounts := list
+  (dict "name" "config" "mountPath" "/etc/analytics-reporting-mcp/config" "readOnly" true)
+  (dict "name" "secrets" "mountPath" "/etc/analytics-reporting-mcp/secrets" "readOnly" true)
+}}
+{{- $_ := set $app "volumeMounts" (concat $volumeMounts (.Values.app.volumeMounts | default list)) }}
+{{- $volumes := list
+  (dict "name" "config" "configMap" (dict "name" (include "analytics-reporting-mcp.configMapName" .)))
+  (dict "name" "secrets" "secret" (dict "secretName" (include "analytics-reporting-mcp.secretName" .)))
+}}
+{{- $_ := set $app "volumes" (concat $volumes (.Values.app.volumes | default list)) }}
+{{- include "common.deployment" (list . $app .Values.app.autoscaling .Values.app.serviceAccount "analytics-reporting-mcp.deployment") }}
+{{- end }}

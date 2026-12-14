@@ -1,0 +1,99 @@
+import { describe, expect, it } from 'vitest';
+import { loadSettings, SettingsError } from '../src/settings.js';
+import { writeTempFile } from './helpers.js';
+
+const LOGIN_CONFIG = `
+umami:
+  apiUrl: https://umami.example.com/api
+  auth: login
+`;
+const LOGIN_SECRETS = `
+umami:
+  username: reporter
+  password: not-a-real-password
+`;
+
+function environment(config: string, secrets: string): NodeJS.ProcessEnv {
+  return {
+    CONFIG_FILE: writeTempFile('config.yaml', config),
+    SECRETS_FILE: writeTempFile('secrets.yaml', secrets),
+  };
+}
+
+describe('loadSettings', () => {
+  it('applies the defaults to a minimal config', () => {
+    expect(loadSettings(environment(LOGIN_CONFIG, LOGIN_SECRETS))).toEqual({
+      logLevel: 'info',
+      server: { transport: 'http', host: '127.0.0.1', port: 3000, allowedHosts: [] },
+      umami: {
+        apiUrl: 'https://umami.example.com/api',
+        timeoutMs: 10_000,
+        credentials: { method: 'login', username: 'reporter', password: 'not-a-real-password' },
+      },
+    });
+  });
+
+  it('reads every setting from the config file', () => {
+    const config = `
+logLevel: debug
+server:
+  transport: stdio
+  host: 0.0.0.0
+  port: 8080
+  allowedHosts: [mcp.example.com]
+umami:
+  apiUrl: https://api.umami.example.com/v1
+  auth: apiKey
+  timeoutMs: 500
+`;
+    const settings = loadSettings(environment(config, 'umami:\n  apiKey: not-a-real-key\n'));
+    expect(settings.logLevel).toBe('debug');
+    expect(settings.server).toEqual({
+      transport: 'stdio',
+      host: '0.0.0.0',
+      port: 8080,
+      allowedHosts: ['mcp.example.com'],
+    });
+    expect(settings.umami).toEqual({
+      apiUrl: 'https://api.umami.example.com/v1',
+      timeoutMs: 500,
+      credentials: { method: 'apiKey', apiKey: 'not-a-real-key' },
+    });
+  });
+
+  it('fails when the config file does not exist', () => {
+    const env = { CONFIG_FILE: '/does/not/exist.yaml', SECRETS_FILE: '/does/not/exist.yaml' };
+    expect(() => loadSettings(env)).toThrow(/Cannot read \/does\/not\/exist\.yaml/);
+  });
+
+  it('fails when the config file is not valid YAML', () => {
+    expect(() => loadSettings(environment('umami: [', LOGIN_SECRETS))).toThrow(/not valid YAML/);
+  });
+
+  it('rejects an unknown key, so a typo does not go unnoticed', () => {
+    const config = `${LOGIN_CONFIG}  timeout: 5\n`;
+    expect(() => loadSettings(environment(config, LOGIN_SECRETS))).toThrow(/timeout/);
+  });
+
+  it('rejects an apiUrl that is not http or https', () => {
+    const config = LOGIN_CONFIG.replace('https://umami.example.com/api', 'ftp://umami.example.com');
+    expect(() => loadSettings(environment(config, LOGIN_SECRETS))).toThrow(SettingsError);
+  });
+
+  it('names a missing secret without printing the secrets', () => {
+    const secrets = 'umami:\n  username: reporter\n';
+    expect(() => loadSettings(environment(LOGIN_CONFIG, secrets))).toThrow(/umami\.password/);
+  });
+
+  it('never puts a secret value in the error', () => {
+    const config = LOGIN_CONFIG.replace('auth: login', 'auth: apiKey');
+    let message = '';
+    try {
+      loadSettings(environment(config, 'umami:\n  apiKey: 12345\n'));
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).toMatch(/umami\.apiKey/);
+    expect(message).not.toContain('12345');
+  });
+});
