@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - analytics-reporting-mcp/**
+      - context/**
       - .github/workflows/analytics-reporting-mcp-*.yml
   workflow_call:
 
@@ -75,6 +76,7 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: analytics-reporting-mcp
+          build-contexts: context=context
           platforms: linux/amd64,linux/arm64
           push: false
           cache-from: type=gha,scope=analytics-reporting-mcp

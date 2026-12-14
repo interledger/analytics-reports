@@ -1,4 +1,5 @@
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
+import { loadContextCatalog } from './context/catalog.js';
 import { createLogger, type Logger } from './logger.js';
 import { createServerFactory } from './server.js';
 import { loadSettings, type Settings } from './settings.js';
@@ -12,12 +13,22 @@ async function main(): Promise<void> {
   const settings = loadSettings();
   const logger = createLogger(settings.logging);
   const version = readServerVersion();
+  logger.info({ ...version, transport: settings.server.transport }, 'Starting');
+  const catalog = loadContextCatalog(settings.context.directory);
+  logger.info(
+    {
+      directory: settings.context.directory,
+      documents: catalog.documents.length,
+      sites: catalog.sites,
+    },
+    'Context loaded',
+  );
   const factory = createServerFactory({
     version,
     checkUmamiConnection: () => checkUmamiConnection(settings.umami),
+    context: { catalog, lookbackDays: settings.context.lookbackDays },
     logger,
   });
-  logger.info({ ...version, transport: settings.server.transport }, 'Starting');
   if (settings.server.transport === 'stdio') {
     serveStdio(factory);
     return;

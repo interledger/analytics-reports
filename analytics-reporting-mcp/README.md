@@ -1,8 +1,8 @@
 # analytics-reporting-mcp
 
-An MCP server that will pull predefined datasets from the Umami API, so reports can be built from them.
+An MCP server that will pull predefined datasets from the Umami API, so reports can be built from them. It also serves the [context files](../README.md#context-files) that explain the data.
 
-> **Status:** skeleton. The server runs and can check its connection to Umami. It does not pull any datasets yet.
+> **Status:** skeleton. The server runs, can check its connection to Umami and serves the context files. It does not pull any datasets yet.
 
 ## Tools
 
@@ -10,8 +10,17 @@ An MCP server that will pull predefined datasets from the Umami API, so reports 
 | --- | --- |
 | `isUmamiConnected` | Checks that the Umami API can be reached and accepts the configured API key. Returns `reachable`, `authenticated`, `apiUrl` and a one-line `message`. A failed check is a normal result, not an error. |
 | `getVersion` | Returns the server's `name` and `version`. A released image reports its release version. A local build reports `0.0.0-dev`. |
+| `getReportContext` | Takes a `site` (a folder of `context/`, for example `interledger-org`) and a reporting period (`from` and `to`, `YYYY-MM-DD`). Returns the context documents for that report, each with its whole text: the files for every site, the site's own files, and of the dated files (those with `sent_at`, such as newsletter issues) only the ones sent in the period or in the `context.lookbackDays` before it. An unknown site is an error that lists the known sites. |
 
-Both tools only read. `isUmamiConnected` reads the current user (`GET /me`) with the API key. Only a reachable Umami that accepts the key answers with a user. The check does not follow redirects, so the key goes only to the configured URL.
+Every tool only reads. `isUmamiConnected` reads the current user (`GET /me`) with the API key. Only a reachable Umami that accepts the key answers with a user. The check does not follow redirects, so the key goes only to the configured URL.
+
+## Resources
+
+Each Markdown file of the repository's [`context/`](../context/) folder is a resource, so a client can list and read the context without a tool call. The URI is the file's path, for example `context:///interledger-org/intorg-analytics-guide.md`. The resource's title is the frontmatter `title`, else the first `#` heading. Its description is the frontmatter `description`, else the first line of prose.
+
+The server reads the folder once, when it starts. It refuses to start if the folder holds no Markdown file, or if a file's frontmatter is not valid YAML or has a `sent_at` that is not an ISO 8601 date and time. The unit tests load the real folder, so a bad context file fails the checks of its pull request.
+
+The image holds the context folder of the commit it was built from, at `/app/context`. A change to the context reaches the server through a new release.
 
 ## Configuration
 
@@ -19,12 +28,14 @@ The server reads two YAML files when it starts. It refuses to start if either fi
 
 | File | Environment variable | Example | What it holds |
 | --- | --- | --- | --- |
-| Config | `CONFIG_FILE` (default `config.yaml`) | [`config.example.yaml`](config.example.yaml) | Logging, transport, listen address and Umami API URL |
+| Config | `CONFIG_FILE` (default `config.yaml`) | [`config.example.yaml`](config.example.yaml) | Logging, transport, listen address, context folder and Umami API URL |
 | Secrets | `SECRETS_FILE` (default `secrets.yaml`) | [`secrets.example.yaml`](secrets.example.yaml) | Umami API key |
 
 These two paths are the only environment variables ([`.env.example`](.env.example)). `config.yaml`, `secrets.yaml` and `.env` are gitignored.
 
 `umami.apiUrl` must use `https`. Plain `http` is allowed only for `localhost`, `127.0.0.1` and `[::1]`, because the API key is sent to this URL. It must not hold credentials (`user:password@`). If Umami answers with a redirect, set `apiUrl` to the final URL.
+
+`context.directory` is the context folder: `/app/context` by default, the folder in the image. Locally, `../context`. `context.lookbackDays` (default 31) is how many days before a reporting period a dated document still belongs to its report: a newsletter can drive traffic for weeks.
 
 Logging uses [pino](https://getpino.io). It writes to stderr.
 
@@ -75,7 +86,7 @@ claude mcp add analytics-reporting \
 | `npm run test:coverage` | Unit tests with coverage thresholds (CI runs this) |
 | `helm unittest helm/analytics-reporting-mcp` | Chart unit tests (needs the [helm-unittest](https://github.com/helm-unittest/helm-unittest) plugin) |
 | `helm lint helm/analytics-reporting-mcp -f helm/analytics-reporting-mcp/ci/minimal-values.yaml` | Chart lint |
-| `docker build -t analytics-reporting-mcp .` | The image |
+| `docker build --build-context context=../context -t analytics-reporting-mcp .` | The image, with the context folder |
 
 The unit tests never call Umami. They replace `fetch` with a stub, and they run MCP clients against the server in memory and over HTTP.
 
@@ -85,7 +96,9 @@ The unit tests never call Umami. They replace `fetch` with a stub, and they run 
 src/
   main.ts                 # Entry point: load settings, start a transport
   settings.ts             # The only module that reads the environment and the YAML files
-  server.ts               # Builds an McpServer with every tool
+  server.ts               # Builds an McpServer with every tool and resource
+  context/                # Reads the context folder and picks the documents for a report
+  resources/              # The context files as MCP resources
   logger.ts               # pino logger: readable or JSON lines, to stderr
   version.ts              # Name and version from package.json
   tools/                  # One file per MCP tool
@@ -118,7 +131,7 @@ A release publishes three things with one version, for example `1.4.0`:
 - the chart `oci://ghcr.io/interledger/charts/analytics-reporting-mcp`, with chart version and `appVersion` both `1.4.0`
 - the git tag and GitHub release `analytics-reporting-mcp-v1.4.0`, with release notes
 
-The [release workflow](../.github/workflows/analytics-reporting-mcp-release.yml) runs when a change to `analytics-reporting-mcp/` (or to its workflows) reaches `main`. It runs the same checks as pull requests, then computes the next version from the [conventional commits](https://www.conventionalcommits.org/) that touched this folder since the last release:
+The [release workflow](../.github/workflows/analytics-reporting-mcp-release.yml) runs when a change to `analytics-reporting-mcp/`, to `context/` (or to its workflows) reaches `main`. It runs the same checks as pull requests, then computes the next version from the [conventional commits](https://www.conventionalcommits.org/) that touched these folders since the last release:
 
 | Commits since the last release | Bump |
 | --- | --- |
@@ -126,7 +139,7 @@ The [release workflow](../.github/workflows/analytics-reporting-mcp-release.yml)
 | Any `feat:` | minor |
 | Anything else, including commits without a conventional message | patch |
 
-The first release is `0.1.0`. Commits to other folders of the repository do not count.
+The first release is `0.1.0`. Commits to other folders of the repository do not count. A change to a context file is usually a `docs:` commit, so it releases a patch.
 
 **Release again:** run the workflow by hand (Actions → *analytics-reporting-mcp release* → *Run workflow*, on `main`). It releases a patch, or the bump the commits ask for if that is larger. Use it after a failed run, or to pick up a new base image.
 
@@ -140,4 +153,5 @@ To see the next version locally: `scripts/next-version.sh auto` (or `patch`). It
 - **YAML files for settings, environment only for their paths:** one place to read every setting, the same files locally and in the cluster (a ConfigMap and a Secret), and the secrets stay out of the config.
 - **One version for image and chart:** the chart's default image tag is its `appVersion`, so a chart version always runs the code it was released with.
 - **git-cliff for versioning:** it reads conventional commits and can limit them to one folder, which this repository needs, because other parts of it will be released on their own. `scripts/next-version.sh` adds the first version and the manual patch release.
+- **The context in the image:** each release carries the context of its commit, so a report can be traced to the exact context it used, and the server needs no access to git at run time. The Docker build context stays `analytics-reporting-mcp/`; the context folder is a second, named build context.
 - **The `common` library chart** from [interledger/charts](https://github.com/interledger/charts), like other Interledger charts.

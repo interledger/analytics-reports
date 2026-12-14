@@ -23,6 +23,7 @@ describe('loadSettings', () => {
     expect(loadSettings(environment(CONFIG, SECRETS))).toEqual({
       logging: { level: 'INFO', json: false },
       server: { transport: 'http', host: '127.0.0.1', port: 3000, allowedHosts: [] },
+      context: { directory: '/app/context', lookbackDays: 31 },
       umami: {
         apiUrl: 'https://umami.example.com/api',
         timeoutMs: 10_000,
@@ -41,6 +42,9 @@ server:
   host: 0.0.0.0
   port: 8080
   allowedHosts: [mcp.example.com]
+context:
+  directory: ../context
+  lookbackDays: 7
 umami:
   apiUrl: https://api.umami.example.com/v1
   timeoutMs: 500
@@ -53,6 +57,7 @@ umami:
       port: 8080,
       allowedHosts: ['mcp.example.com'],
     });
+    expect(settings.context).toEqual({ directory: '../context', lookbackDays: 7 });
     expect(settings.umami).toEqual({
       apiUrl: 'https://api.umami.example.com/v1',
       timeoutMs: 500,
