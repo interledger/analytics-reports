@@ -12,7 +12,7 @@ const DEFAULT_UMAMI_TIMEOUT_MS = 10_000;
 const MAX_TIMEOUT_MS = 2_147_483_647;
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 // Printable ASCII without spaces: a value that is valid in an HTTP header.
-export const HEADER_TOKEN = /^[\x21-\x7e]+$/;
+const HEADER_TOKEN = /^[\x21-\x7e]+$/;
 
 const environmentSchema = z.object({
   CONFIG_FILE: z.string().min(1).default(DEFAULT_CONFIG_FILE),
@@ -28,7 +28,7 @@ const serverSchema = z
   })
   .strict();
 
-// Credentials go to this URL, so it must be https, except on this machine.
+// The API key goes to this URL, so it must be https, except on this machine.
 const umamiApiUrlSchema = z
   .url({ protocol: /^https?$/ })
   .refine((value) => {
@@ -54,7 +54,6 @@ const configFileSchema = z
     umami: z
       .object({
         apiUrl: umamiApiUrlSchema,
-        auth: z.enum(['login', 'apiKey']),
         timeoutMs: z
           .number()
           .int()
@@ -66,11 +65,7 @@ const configFileSchema = z
   })
   .strict();
 
-const loginSecretsSchema = z.object({
-  umami: z.object({ username: z.string().min(1), password: z.string().min(1) }),
-});
-
-const apiKeySecretsSchema = z.object({
+const secretsFileSchema = z.object({
   umami: z.object({
     apiKey: z.string().regex(HEADER_TOKEN, 'must be printable ASCII without spaces'),
   }),
@@ -82,13 +77,10 @@ export type LoggingSettings = ConfigFile['logging'];
 
 export type ServerSettings = ConfigFile['server'];
 
-export type UmamiCredentials =
-  { method: 'login'; username: string; password: string } | { method: 'apiKey'; apiKey: string };
-
 export interface UmamiSettings {
   apiUrl: string;
   timeoutMs: number;
-  credentials: UmamiCredentials;
+  apiKey: string;
 }
 
 export interface Settings {
@@ -104,29 +96,16 @@ export class SettingsError extends Error {
 export function loadSettings(environment: NodeJS.ProcessEnv = process.env): Settings {
   const { CONFIG_FILE, SECRETS_FILE } = validate(environmentSchema, environment, 'environment');
   const config = validate(configFileSchema, readYamlFile(CONFIG_FILE), CONFIG_FILE);
-  const credentials = readCredentials(config.umami.auth, SECRETS_FILE);
+  const secrets = validate(secretsFileSchema, readYamlFile(SECRETS_FILE), SECRETS_FILE);
   return {
     logging: config.logging,
     server: config.server,
     umami: {
       apiUrl: config.umami.apiUrl,
       timeoutMs: config.umami.timeoutMs,
-      credentials,
+      apiKey: secrets.umami.apiKey,
     },
   };
-}
-
-function readCredentials(
-  method: ConfigFile['umami']['auth'],
-  secretsFile: string,
-): UmamiCredentials {
-  const secrets = readYamlFile(secretsFile);
-  if (method === 'apiKey') {
-    const { umami } = validate(apiKeySecretsSchema, secrets, secretsFile);
-    return { method, apiKey: umami.apiKey };
-  }
-  const { umami } = validate(loginSecretsSchema, secrets, secretsFile);
-  return { method, username: umami.username, password: umami.password };
 }
 
 function readYamlFile(path: string): unknown {

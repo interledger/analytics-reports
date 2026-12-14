@@ -14,8 +14,7 @@ export function registerIsUmamiConnected(
     IS_UMAMI_CONNECTED_TOOL,
     {
       title: 'Is Umami connected',
-      description:
-        'Checks that the Umami API can be reached and accepts the configured credentials.',
+      description: 'Checks that the Umami API can be reached and accepts the configured API key.',
       outputSchema: umamiConnectionStatusSchema,
       annotations: { readOnlyHint: true, openWorldHint: true },
     },

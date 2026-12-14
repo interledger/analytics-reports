@@ -9,7 +9,7 @@ const CONNECTED: UmamiConnectionStatus = {
   reachable: true,
   authenticated: true,
   apiUrl: 'https://umami.example.com/api',
-  message: 'Umami is reachable and accepted the credentials.',
+  message: 'Umami is reachable and accepted the API key.',
 };
 
 const clients: Client[] = [];

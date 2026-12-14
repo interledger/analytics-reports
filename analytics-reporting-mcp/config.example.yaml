@@ -29,8 +29,5 @@ umami:
   # https://api.umami.is/v1 for Umami Cloud. It must use https (http only for
   # localhost) and must not hold credentials.
   apiUrl: https://uwa.interledger.org/api
-  # login: log in with a username and password (self-hosted Umami).
-  # apiKey: send an API key (Umami Cloud).
-  auth: login
   # How long to wait for each Umami request.
   timeoutMs: 10000
