@@ -75,7 +75,8 @@ describe('buildTrafficSection', () => {
     });
   });
 
-  it('works out the changes against each baseline', () => {
+  it('works out the changes against each baseline, from the figures as reported', () => {
+    // 6 months: bounce rate 55 − 43.8 (not 43.75), visit duration 90 against 113 (not 112.5).
     const percent = (percentChange: number) => ({ percentChange, lowVolume: false });
     expect(standardSection().changes).toEqual({
       visitors: { threeMonths: percent(10), sixMonths: percent(-26.7) },
@@ -83,10 +84,48 @@ describe('buildTrafficSection', () => {
       pageviews: { threeMonths: percent(-10), sixMonths: percent(-32.5) },
       bounceRatePercent: {
         threeMonths: { pointChange: 5, lowVolume: false },
-        sixMonths: { pointChange: 11.3, lowVolume: false },
+        sixMonths: { pointChange: 11.2, lowVolume: false },
       },
-      avgVisitDurationSeconds: { threeMonths: percent(-10), sixMonths: percent(-20) },
+      avgVisitDurationSeconds: { threeMonths: percent(-10), sixMonths: percent(-20.4) },
     });
+  });
+
+  it('gives a change a reader gets again from the rounded figures', () => {
+    // Period 79.6 s a visit, reported as 80; baseline 115.5 s, reported as 116.
+    // 80 ÷ 116 − 1 is −31.0%; the unrounded figures would give −31.1%.
+    const period = { ...ZERO, visits: 1_000, totaltimeSeconds: 79_600 };
+    const block = { ...ZERO, visits: 1_000, totaltimeSeconds: 115_500 };
+    const section = buildTrafficSection(period, blocksOf(block, block), 100);
+    expect(section.period.avgVisitDurationSeconds).toBe(80);
+    expect(section.threeMonths.avgVisitDurationSeconds).toBe(116);
+    expect(section.changes.avgVisitDurationSeconds.threeMonths.percentChange).toBe(-31);
+  });
+
+  it('rounds a change of exactly half a tenth away from zero, up or down', () => {
+    const block = { ...ZERO, visits: 2_000 };
+    const changeIn = (visits: number) =>
+      buildTrafficSection({ ...ZERO, visits }, blocksOf(block, block), 0).changes.visits.threeMonths
+        .percentChange;
+    expect(changeIn(1_955)).toBe(-2.3);
+    expect(changeIn(2_045)).toBe(2.3);
+  });
+
+  it('averages empty blocks into the baselines, as Umami reports days before tracking as zeros', () => {
+    const blocks = blocksOf(ZERO, LATEST);
+    expect(buildTrafficSection(PERIOD, blocks, 100).sixMonths.visits).toBe(750);
+  });
+
+  it('flags low volume, not a drop, when the period has no visits against a busy baseline', () => {
+    const changes = buildTrafficSection(ZERO, blocksOf(OLDER, LATEST), 100).changes;
+    expect(changes.visits.threeMonths).toEqual({ percentChange: null, lowVolume: true });
+    expect(changes.bounceRatePercent.sixMonths).toEqual({ pointChange: null, lowVolume: true });
+  });
+
+  it('refuses any number of blocks but 12', () => {
+    const tooFew = blocksOf(OLDER, LATEST).slice(-3);
+    expect(() => buildTrafficSection(PERIOD, tooFew, 100)).toThrow(
+      'The baselines need 12 blocks, got 3.',
+    );
   });
 
   it('keeps the raw figures of each block, oldest first', () => {
@@ -120,7 +159,7 @@ describe('buildTrafficSection', () => {
     // 3-month visits 1,500 are below 1,600; period visits 1,800 are not.
     const low = buildTrafficSection(PERIOD, blocksOf(OLDER, LATEST), 1_600).changes;
     expect(low.bounceRatePercent.threeMonths).toEqual({ pointChange: null, lowVolume: true });
-    expect(low.bounceRatePercent.sixMonths).toEqual({ pointChange: 11.3, lowVolume: false });
+    expect(low.bounceRatePercent.sixMonths).toEqual({ pointChange: 11.2, lowVolume: false });
   });
 
   it('has no rates and no changes for windows without visits', () => {

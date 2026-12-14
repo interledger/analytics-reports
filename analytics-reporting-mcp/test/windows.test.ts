@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addDays,
+  baselineBlocks,
   PERIOD_DAYS,
   reportWindows,
   SIX_MONTH_BLOCKS,
@@ -47,6 +48,23 @@ describe('reportWindows', () => {
 
   it('counts February 29 in a leap year', () => {
     expect(reportWindows('2028-03-01').period).toEqual({ from: '2028-02-17', to: '2028-03-01' });
+  });
+});
+
+describe('baselineBlocks', () => {
+  const blocks = Array.from({ length: SIX_MONTH_BLOCKS }, (_, index) => index);
+
+  it('gives the 3-month baseline the latest 6 blocks and the 6-month baseline all 12', () => {
+    expect(baselineBlocks(blocks)).toEqual({
+      threeMonths: [6, 7, 8, 9, 10, 11],
+      sixMonths: blocks,
+    });
+  });
+
+  it.each([0, 11, 13])('refuses %i blocks', (count) => {
+    expect(() => baselineBlocks(Array.from({ length: count }, () => 0))).toThrow(
+      `The baselines need 12 blocks, got ${String(count)}.`,
+    );
   });
 });
 

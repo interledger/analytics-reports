@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { RETRY_DELAY_MS } from '../src/umami/client.js';
 import type { Fetch } from '../src/umami/connection.js';
 import { fetchWebsiteStats, UmamiRequestError } from '../src/umami/stats.js';
 import { umamiSettings, WEBSITE_ID } from './helpers.js';
@@ -80,21 +81,77 @@ describe('fetchWebsiteStats', () => {
     expect(error.message).toMatch(/^Umami rejected the API key \(.*answered HTTP 401\)\.$/);
   });
 
-  it('fails when Umami answers with a server error', async () => {
-    const fetchMock = vi.fn<Fetch>().mockResolvedValueOnce(jsonResponse(500, {}));
+  it('does not retry when Umami rejects the API key', async () => {
+    const fetchMock = vi.fn<Fetch>().mockResolvedValue(jsonResponse(401, {}));
 
-    const error = await failureOf(fetchMock);
+    await failureOf(fetchMock);
 
-    expect(error.message).toMatch(/^Umami answered with an error \(.*HTTP 500\)\.$/);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it('fails when Umami does not answer in time', async () => {
-    const timeout = new DOMException('The operation timed out.', 'TimeoutError');
-    const fetchMock = vi.fn<Fetch>().mockRejectedValueOnce(timeout);
+  describe('after a failure that may pass', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['setTimeout'] });
+    });
 
-    const error = await failureOf(fetchMock);
+    afterEach(() => {
+      vi.useRealTimers();
+    });
 
-    expect(error.message).toBe('Umami did not answer within 1000 ms.');
+    // Lets the wait before the retry pass, then settles the request.
+    async function afterRetryDelay<T>(request: Promise<T>): Promise<T> {
+      await vi.advanceTimersByTimeAsync(RETRY_DELAY_MS);
+      return request;
+    }
+
+    it('retries once after a server error', async () => {
+      const fetchMock = vi
+        .fn<Fetch>()
+        .mockResolvedValueOnce(jsonResponse(502, {}))
+        .mockResolvedValueOnce(jsonResponse(200, STATS_ANSWER));
+
+      const stats = await afterRetryDelay(
+        fetchWebsiteStats(umamiSettings, WEBSITE_ID, RANGE, fetchMock),
+      );
+
+      expect(stats.visits).toBe(11_703);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('retries once after a network failure', async () => {
+      const networkFailure = new TypeError('fetch failed', { cause: new Error('ECONNRESET') });
+      const fetchMock = vi
+        .fn<Fetch>()
+        .mockRejectedValueOnce(networkFailure)
+        .mockResolvedValueOnce(jsonResponse(200, STATS_ANSWER));
+
+      const stats = await afterRetryDelay(
+        fetchWebsiteStats(umamiSettings, WEBSITE_ID, RANGE, fetchMock),
+      );
+
+      expect(stats.visits).toBe(11_703);
+    });
+
+    it('fails when Umami answers with a server error twice', async () => {
+      const fetchMock = vi
+        .fn<Fetch>()
+        .mockImplementation(() => Promise.resolve(jsonResponse(500, {})));
+
+      const error = await afterRetryDelay(failureOf(fetchMock));
+
+      expect(error.message).toMatch(/^Umami answered with an error \(.*HTTP 500\)\.$/);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('fails when Umami does not answer in time twice', async () => {
+      const timeout = new DOMException('The operation timed out.', 'TimeoutError');
+      const fetchMock = vi.fn<Fetch>().mockRejectedValue(timeout);
+
+      const error = await afterRetryDelay(failureOf(fetchMock));
+
+      expect(error.message).toBe('Umami did not answer within 1000 ms.');
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
   });
 
   it('never puts the API key in the error', async () => {

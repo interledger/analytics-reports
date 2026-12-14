@@ -41,6 +41,23 @@ export function reportWindows(to: string): ReportWindows {
   return { period, blocks };
 }
 
+export interface Baselines<T> {
+  threeMonths: readonly T[];
+  sixMonths: readonly T[];
+}
+
+// Splits the blocks before the period, oldest first, into the blocks each
+// baseline averages. Fails on any other number of blocks: a baseline is never
+// labeled 3 or 6 months when it is not.
+export function baselineBlocks<T>(blocks: readonly T[]): Baselines<T> {
+  if (blocks.length !== SIX_MONTH_BLOCKS) {
+    throw new Error(
+      `The baselines need ${String(SIX_MONTH_BLOCKS)} blocks, got ${String(blocks.length)}.`,
+    );
+  }
+  return { threeMonths: blocks.slice(-THREE_MONTH_BLOCKS), sixMonths: blocks };
+}
+
 export function windowTimeRange(window: DateWindow): TimeRange {
   return {
     startAt: Date.parse(window.from),

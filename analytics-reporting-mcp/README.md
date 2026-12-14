@@ -35,9 +35,11 @@ Every tool only reads. `getReportData` makes 13 requests to `GET /websites/:webs
 | `traffic.changes.<metric>.<baseline>.lowVolume` | `true` when the period or the baseline is below the site's `lowVolumeThreshold` (for rates: its visits). The change is then `null`: report low volume, not a % |
 | `traffic.blocks[]` | The raw Umami figures of each block, oldest first, so every baseline can be traced |
 
-Changes are worked out from unrounded figures, then rounded. A change is also `null` when the baseline is 0.
+Changes are worked out from the figures as returned (rounded), so a reader who redoes the arithmetic gets the same result. Halves round away from zero (−2.25 → −2.3). A change is also `null` when the baseline is 0.
 
-Windows before 2026-09-02 come from the old interledger.org site. Totals can be compared across that date; paths and events can't (see `context/interledger-org/intorg-analytics-guide.md`). Known gaps in the Umami data are listed in [`context/umami.md`](../context/umami.md).
+Each stats request is retried once, after 1 s, on a server error, timeout or network failure. A second failure, or any other failure, fails the call: a report is never built from part of its data.
+
+Windows before 2026-09-02 come from the old interledger.org site. Totals can be compared across that date; paths and events can't (see `context/interledger-org/intorg-analytics-guide.md`). Known gaps in the Umami data, and when each site's tracking began, are listed in [`context/umami.md`](../context/umami.md). Umami returns zeros for days before tracking began, and the baselines average them in.
 
 ## Resources
 

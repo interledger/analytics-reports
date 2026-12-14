@@ -1,7 +1,13 @@
 import { z } from 'zod';
 import type { TimeRange } from '../report/windows.js';
 import type { UmamiSettings } from '../settings.js';
-import { parseAnswer, requestJson, umamiErrorMessage, type Fetch } from './client.js';
+import {
+  parseAnswer,
+  requestJson,
+  retryOnceIfTransient,
+  umamiErrorMessage,
+  type Fetch,
+} from './client.js';
 
 export interface WebsiteStats {
   pageviews: number;
@@ -29,7 +35,9 @@ const statsAnswerSchema = z.object({
   totaltime: count,
 });
 
-// GET /websites/:websiteId/stats for one time range.
+// GET /websites/:websiteId/stats for one time range. A server error, timeout
+// or network failure is retried once, so one hiccup among a report's parallel
+// requests does not fail the whole run.
 export async function fetchWebsiteStats(
   umami: UmamiSettings,
   websiteId: string,
@@ -39,7 +47,7 @@ export async function fetchWebsiteStats(
   const path = `websites/${encodeURIComponent(websiteId)}/stats`;
   const query = { startAt: String(range.startAt), endAt: String(range.endAt) };
   try {
-    const answer = await requestJson(umami, path, fetchImpl, query);
+    const answer = await retryOnceIfTransient(() => requestJson(umami, path, fetchImpl, query));
     const stats = parseAnswer(statsAnswerSchema, answer, `Umami answered ${path} without stats.`);
     return {
       pageviews: stats.pageviews,

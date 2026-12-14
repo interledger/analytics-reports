@@ -6,6 +6,8 @@ export type Fetch = typeof fetch;
 export type QueryParameters = Readonly<Record<string, string>>;
 
 const FETCH_FAILED = 'fetch failed';
+const FIRST_SERVER_ERROR_STATUS = 500;
+export const RETRY_DELAY_MS = 1_000;
 
 class UmamiHttpError extends Error {
   constructor(
@@ -21,6 +23,10 @@ class UmamiHttpError extends Error {
 
   get isRejection(): boolean {
     return this.status === 401 || this.status === 403;
+  }
+
+  get isServerError(): boolean {
+    return this.status >= FIRST_SERVER_ERROR_STATUS;
   }
 }
 
@@ -47,6 +53,21 @@ export async function requestJson(
     throw new UmamiHttpError(response.status, path);
   }
   return response.json();
+}
+
+// Tries the request a second time, after RETRY_DELAY_MS, when the first try
+// failed in a way that may pass: a server error, a timeout or a network
+// failure. Any other failure, or a second one, is thrown.
+export async function retryOnceIfTransient<T>(request: () => Promise<T>): Promise<T> {
+  try {
+    return await request();
+  } catch (error) {
+    if (!isTransient(error)) {
+      throw error;
+    }
+    await delay(RETRY_DELAY_MS);
+    return request();
+  }
 }
 
 export function parseAnswer<T extends z.ZodType>(
@@ -82,10 +103,29 @@ export function umamiErrorMessage(error: unknown, timeoutMs: number): string {
   if (error instanceof SyntaxError) {
     return 'Umami answered with something that is not JSON.';
   }
-  if (error instanceof DOMException && error.name === 'TimeoutError') {
+  if (isTimeout(error)) {
     return `Umami did not answer within ${String(timeoutMs)} ms.`;
   }
   return `Umami cannot be reached: ${describeNetworkFailure(error)}.`;
+}
+
+function isTransient(error: unknown): boolean {
+  const isServerError = error instanceof UmamiHttpError && error.isServerError;
+  return isServerError || isTimeout(error) || isNetworkFailure(error);
+}
+
+function isTimeout(error: unknown): boolean {
+  return error instanceof DOMException && error.name === 'TimeoutError';
+}
+
+function isNetworkFailure(error: unknown): error is TypeError & { cause: Error } {
+  return (
+    error instanceof TypeError && error.message === FETCH_FAILED && error.cause instanceof Error
+  );
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 function endpointUrl(apiUrl: string, path: string): URL {
@@ -106,10 +146,8 @@ function httpErrorMessage(error: UmamiHttpError): string {
 // Only a network failure's cause is shown. Other errors can quote a request
 // header, and with it a credential.
 function describeNetworkFailure(error: unknown): string {
-  const isNetworkFailure =
-    error instanceof TypeError && error.message === FETCH_FAILED && error.cause instanceof Error;
-  if (isNetworkFailure) {
-    return `${FETCH_FAILED} (${(error.cause as Error).message})`;
+  if (isNetworkFailure(error)) {
+    return `${FETCH_FAILED} (${error.cause.message})`;
   }
   return 'the request failed';
 }

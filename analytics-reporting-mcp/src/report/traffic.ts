@@ -17,9 +17,10 @@
 
 import { z } from 'zod';
 import type { WebsiteStats } from '../umami/stats.js';
-import { SIX_MONTH_BLOCKS, THREE_MONTH_BLOCKS, type DateWindow } from './windows.js';
+import { baselineBlocks, type DateWindow } from './windows.js';
 
 const PERCENT = 100;
+const TENTHS = 10;
 
 const figuresSchema = z.object({
   visitors: z.number().describe('Unique visitors, an estimate. Baselines: mean per block.'),
@@ -108,14 +109,15 @@ export function buildTrafficSection(
   blocks: readonly BlockStats[],
   lowVolumeThreshold: number,
 ): TrafficSection {
-  const blockStats = blocks.map((block) => block.stats);
-  const threeMonths = averageOf(blockStats.slice(-THREE_MONTH_BLOCKS));
-  const sixMonths = averageOf(blockStats.slice(-SIX_MONTH_BLOCKS));
-  return {
+  const baselines = baselineBlocks(blocks.map((block) => block.stats));
+  const figures = {
     period: figuresOf(period),
-    threeMonths: figuresOf(threeMonths),
-    sixMonths: figuresOf(sixMonths),
-    changes: changesOf(period, { threeMonths, sixMonths }, lowVolumeThreshold),
+    threeMonths: figuresOf(averageOf(baselines.threeMonths)),
+    sixMonths: figuresOf(averageOf(baselines.sixMonths)),
+  };
+  return {
+    ...figures,
+    changes: changesOf(figures.period, figures, lowVolumeThreshold),
     blocks: blocks.map(({ window, stats }) => ({ ...window, ...stats })),
   };
 }
@@ -154,29 +156,29 @@ function figuresOf(stats: WebsiteStats): Figures {
   };
 }
 
-// Changes are computed from the unrounded figures, then rounded.
+// Changes are worked out from the figures as reported, so a reader who redoes
+// the arithmetic gets the same result.
 function changesOf(
-  period: WebsiteStats,
-  baselines: { threeMonths: WebsiteStats; sixMonths: WebsiteStats },
+  period: Figures,
+  baselines: { threeMonths: Figures; sixMonths: Figures },
   threshold: number,
 ): Changes {
-  const against = <T>(change: (baseline: WebsiteStats) => T) => ({
+  const against = <T>(change: (baseline: Figures) => T) => ({
     threeMonths: change(baselines.threeMonths),
     sixMonths: change(baselines.sixMonths),
   });
-  const fewVisits = (baseline: WebsiteStats) =>
-    period.visits < threshold || baseline.visits < threshold;
+  const fewVisits = (baseline: Figures) => period.visits < threshold || baseline.visits < threshold;
   return {
     visitors: against((baseline) => countChange(period.visitors, baseline.visitors, threshold)),
     visits: against((baseline) => countChange(period.visits, baseline.visits, threshold)),
     pageviews: against((baseline) => countChange(period.pageviews, baseline.pageviews, threshold)),
     bounceRatePercent: against((baseline) =>
-      pointChange(bounceRatePercent(period), bounceRatePercent(baseline), fewVisits(baseline)),
+      pointChange(period.bounceRatePercent, baseline.bounceRatePercent, fewVisits(baseline)),
     ),
     avgVisitDurationSeconds: against((baseline) =>
       rateChange(
-        avgVisitDurationSeconds(period),
-        avgVisitDurationSeconds(baseline),
+        period.avgVisitDurationSeconds,
+        baseline.avgVisitDurationSeconds,
         fewVisits(baseline),
       ),
     ),
@@ -216,8 +218,11 @@ function relativeChange(current: number, baseline: number): number | null {
   return baseline === 0 ? null : roundToTenth(((current - baseline) / baseline) * PERCENT);
 }
 
+// Halves round away from zero, so −2.25 and +2.25 round to −2.3 and +2.3.
+// Math.round alone would give −2.2 and +2.3.
 function roundToTenth(value: number): number {
-  return Math.round(value * 10) / 10;
+  const rounded = Math.round(Math.abs(value) * TENTHS) / TENTHS;
+  return rounded === 0 ? 0 : Math.sign(value) * rounded;
 }
 
 function roundOrNull(value: number | null, round: (value: number) => number): number | null {

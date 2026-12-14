@@ -4,13 +4,7 @@
 import { z } from 'zod';
 import type { WebsiteStatsFetcher } from '../umami/stats.js';
 import { buildTrafficSection, trafficSectionSchema } from './traffic.js';
-import {
-  reportWindows,
-  SIX_MONTH_BLOCKS,
-  THREE_MONTH_BLOCKS,
-  windowTimeRange,
-  type DateWindow,
-} from './windows.js';
+import { baselineBlocks, reportWindows, windowTimeRange, type DateWindow } from './windows.js';
 
 const REPORT_NOTES = [
   'Visitor counts are estimates: Umami tracks without cookies, and ad blockers hide some visits.',
@@ -58,20 +52,21 @@ export async function collectReportData(
     statsOf(period),
     Promise.all(blocks.map(async (window) => ({ window, stats: await statsOf(window) }))),
   ]);
+  const baselines = baselineBlocks(blocks);
   return {
     site: reportSite.site,
     websiteId: reportSite.websiteId,
     period,
     baselines: {
-      threeMonths: baselineOf(blocks.slice(-THREE_MONTH_BLOCKS)),
-      sixMonths: baselineOf(blocks.slice(-SIX_MONTH_BLOCKS)),
+      threeMonths: baselineOf(baselines.threeMonths),
+      sixMonths: baselineOf(baselines.sixMonths),
     },
     notes: [...REPORT_NOTES],
     traffic: buildTrafficSection(periodStats, blockStats, reportSite.lowVolumeThreshold),
   };
 }
 
-// `blocks` is never empty: reportWindows always makes SIX_MONTH_BLOCKS of them.
+// `blocks` is never empty: baselineBlocks checks their number.
 function baselineOf(blocks: readonly DateWindow[]) {
   const first = blocks[0];
   const last = blocks.at(-1);
