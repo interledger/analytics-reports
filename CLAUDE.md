@@ -12,31 +12,33 @@ No More Manualytics turns a site's Umami analytics into a scheduled AI report fo
 
 1. Cron starts each run.
 2. A collection script pulls a fixed set of metrics from the Umami API.
-3. Hermes Agent sends the data and context files to Claude, which returns structured JSON.
-4. Every figure is checked against the source data.
-5. The agent fills in the report template.
-6. The report is posted to a dedicated, open Slack channel.
+3. Hermes Agent gives Claude the figures (`getReportData`) and the context files (`getReportContext`). Claude returns the sections as JSON: prose plus references to figures by their path in the data, never numbers it typed.
+4. Every figure reference is checked against the source data.
+5. `analytics-reporting-mcp` fills the PDF template with the sections and the referenced figures (planned tool: `renderReport`).
+6. The PDF is posted to a dedicated, open Slack channel.
 
 Decisions so far:
 - Scheduled reports use the collection script, not an Umami MCP server, so runs are consistent, cheap and auditable. MCP is a possible later addition for answering follow-up questions in Slack (stretch goal).
-- The collection script and report template live in this repo.
+- The collection script and report template live in this repo. The collection script is the MCP tool `getReportData`.
+- Report format: PDF, rendered by `analytics-reporting-mcp` from a template. Claude calls the tools; the template code, not Claude, places every number.
+- Baselines are the average of 2-week blocks, because Umami's visitor ID resets monthly. See `analytics-reporting-mcp/src/report/traffic.ts`.
 
 ## Repository layout
 
 ```
 analytics-reporting-mcp/  # MCP server for Umami data: TypeScript, Dockerfile, Helm chart (helm/)
 .github/workflows/        # analytics-reporting-mcp checks (PRs) and release (main, or by hand)
-config/          # One config per site: Umami details, branding, recipients
+config/          # Report-side settings per site (branding, recipients), if they land here. Not built.
 prompts/         # AI prompts and report templates
 context/
-  umami.md                       # General: Umami metrics and analysis rules (planned)
+  umami.md                       # General: how Umami counts visitors, known data gaps
   interledger-org/
     intorg-analytics-guide.md        # Site-specific: event labels, properties, path grouping
   ilf-newsletter/                # One YYYY-MM.md per issue
 docs/            # Team playbook, report questions, cost tracking
 ```
 
-Keep general Umami knowledge and site-specific knowledge apart. A new site gets its own `context/<site>/` folder and `config/` file.
+Keep general Umami knowledge and site-specific knowledge apart. A new site gets its own `context/<site>/` folder and an entry in `sites:` of the MCP's config (`config.example.yaml` and the Helm values): its Umami website ID and thresholds. Website IDs belong to one Umami instance, so they live next to `umami.apiUrl`, not in the image.
 
 ## Context files
 
@@ -65,12 +67,12 @@ Keep general Umami knowledge and site-specific knowledge apart. A new site gets 
 - **Small functions.** Each does one thing you can describe in one sentence. Over ~50 lines, or mixing concerns (fetching + transforming + formatting + side effects), means split it. Keep the collection, analysis, figure check, template and Slack steps in separate modules.
 - **Early returns** over deep nesting.
 - **No repetition.** Extract shared logic into well-named helpers.
-- **Constants and config** for shared values: no magic numbers or hardcoded strings. Site-specific values (Umami IDs, channels, path buckets, thresholds) live in `config/`, so a change happens in one place.
+- **Constants and config** for shared values: no magic numbers or hardcoded strings. Site-specific values the MCP uses (Umami website IDs, thresholds, path buckets) live in `sites:` of its config file, keyed like the `context/` folders, so a change happens in one place. Report-side values (channels, branding) go in `config/` if they ever land in this repo.
 - **Strict typing, linting, formatting, tests and type checks**, automated where possible. Break on build, not at runtime.
 - **Environment variables in one place, checked up front.** A single config module reads and validates every env variable against a schema when a run starts, and exits with a clear error listing anything missing or invalid before any API call. No other code reads the environment directly; it imports typed values from that module. Every variable is listed in `.env.example` with a short description, and `.env` is gitignored.
 - **Handle errors and edge cases explicitly:** API failures, empty or partial data, zero-traffic periods. A run that can't verify its figures fails loudly rather than posting a report.
 - **Dependencies:** actively maintained, widely used, latest stable version, and not duplicating something we already have.
-- **Accessible output:** the report reads well in Slack without relying on color alone; any charts or images have alt text.
+- **Accessible output:** the PDF report is tagged, with headings, a reading order and alt text on every chart or image, and doesn't rely on color alone. The Slack message that carries it reads well on its own.
 - **Keep the README current:** setup, env variables, workflows and scripts, how to run locally and test, and why key decisions were made.
 
 ## Git

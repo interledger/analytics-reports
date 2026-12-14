@@ -13,6 +13,10 @@ const DEFAULT_CONTEXT_DIRECTORY = '/app/context';
 // A newsletter can still drive traffic weeks after it is sent.
 const DEFAULT_CONTEXT_LOOKBACK_DAYS = 31;
 const MAX_CONTEXT_LOOKBACK_DAYS = 366;
+// Below this many visits a % change is noise, so the report flags low volume instead.
+const DEFAULT_LOW_VOLUME_THRESHOLD = 100;
+// A site key is the name of its folder in the context folder, such as interledger-org.
+const SITE_KEY = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 // The largest delay Node timers accept; a larger value fires after about 1 ms.
 const MAX_TIMEOUT_MS = 2_147_483_647;
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
@@ -64,11 +68,34 @@ const contextSchema = z
   })
   .strict();
 
+const siteSchema = z
+  .object({
+    websiteId: z.uuid(),
+    lowVolumeThreshold: z.number().int().min(0).default(DEFAULT_LOW_VOLUME_THRESHOLD),
+  })
+  .strict();
+
+// Required, so a config file copied before sites existed fails at start-up.
+const sitesSchema = z
+  .record(z.string().regex(SITE_KEY), siteSchema, {
+    error: (issue) => {
+      if (issue.input === undefined) {
+        return 'is required: copy the sites block from config.example.yaml';
+      }
+      if (issue.code === 'invalid_key') {
+        return 'a site key must be lowercase words joined by hyphens, like a context folder';
+      }
+      return undefined;
+    },
+  })
+  .refine((sites) => Object.keys(sites).length > 0, 'must list at least one site');
+
 const configFileSchema = z
   .object({
     logging: loggingSchema.prefault({}),
     server: serverSchema.prefault({}),
     context: contextSchema.prefault({}),
+    sites: sitesSchema,
     umami: z
       .object({
         apiUrl: umamiApiUrlSchema,
@@ -97,6 +124,11 @@ export type ServerSettings = ConfigFile['server'];
 
 export type ContextSettings = ConfigFile['context'];
 
+export type SiteSettings = z.infer<typeof siteSchema>;
+
+/** The configured sites, by site key. */
+export type SitesSettings = Readonly<Record<string, SiteSettings>>;
+
 export interface UmamiSettings {
   apiUrl: string;
   timeoutMs: number;
@@ -107,6 +139,7 @@ export interface Settings {
   logging: LoggingSettings;
   server: ServerSettings;
   context: ContextSettings;
+  sites: SitesSettings;
   umami: UmamiSettings;
 }
 
@@ -122,6 +155,7 @@ export function loadSettings(environment: NodeJS.ProcessEnv = process.env): Sett
     logging: config.logging,
     server: config.server,
     context: config.context,
+    sites: config.sites,
     umami: {
       apiUrl: config.umami.apiUrl,
       timeoutMs: config.umami.timeoutMs,

@@ -32,6 +32,18 @@ context:
   # in the reporting period or this many days before it.
   lookbackDays: 31
 
+# The sites the reports cover. Required: the server refuses to start without
+# at least one. Each key must match a folder of the context folder
+# (context/<site>/), or the server refuses to start.
+sites:
+  interledger-org:
+    # The site's website ID in Umami (Settings → Websites). It belongs to the
+    # Umami instance in umami.apiUrl: another Umami gives the site another ID.
+    websiteId: 50d81dd1-bd02-4f82-8a55-34a09ccbbbd9
+    # Below this many visits (or this count, for visitors and views), the
+    # report shows no % change and flags low volume instead. Default 100.
+    lowVolumeThreshold: 100
+
 umami:
   # The Umami API root: https://<umami-host>/api for a self-hosted Umami,
   # https://api.umami.is/v1 for Umami Cloud. It must use https (http only for

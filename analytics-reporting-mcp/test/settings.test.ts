@@ -2,10 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { loadSettings, SettingsError } from '../src/settings.js';
 import { writeTempFile } from './helpers.js';
 
-const CONFIG = `
+const SITES = `
+sites:
+  example-org:
+    websiteId: 3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e
+`;
+const UMAMI = `
 umami:
   apiUrl: https://umami.example.com/api
 `;
+const CONFIG = SITES + UMAMI;
 const SECRETS = `
 umami:
   apiKey: not-a-real-key
@@ -24,6 +30,12 @@ describe('loadSettings', () => {
       logging: { level: 'INFO', json: false },
       server: { transport: 'http', host: '127.0.0.1', port: 3000, allowedHosts: [] },
       context: { directory: '/app/context', lookbackDays: 31 },
+      sites: {
+        'example-org': {
+          websiteId: '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e',
+          lowVolumeThreshold: 100,
+        },
+      },
       umami: {
         apiUrl: 'https://umami.example.com/api',
         timeoutMs: 10_000,
@@ -45,6 +57,12 @@ server:
 context:
   directory: ../context
   lookbackDays: 7
+sites:
+  example-org:
+    websiteId: 3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e
+    lowVolumeThreshold: 50
+  other-org:
+    websiteId: 0b6f1c2d-3e4f-4a5b-9c6d-7e8f9a0b1c2d
 umami:
   apiUrl: https://api.umami.example.com/v1
   timeoutMs: 500
@@ -58,11 +76,47 @@ umami:
       allowedHosts: ['mcp.example.com'],
     });
     expect(settings.context).toEqual({ directory: '../context', lookbackDays: 7 });
+    expect(settings.sites).toEqual({
+      'example-org': { websiteId: '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e', lowVolumeThreshold: 50 },
+      'other-org': { websiteId: '0b6f1c2d-3e4f-4a5b-9c6d-7e8f9a0b1c2d', lowVolumeThreshold: 100 },
+    });
     expect(settings.umami).toEqual({
       apiUrl: 'https://api.umami.example.com/v1',
       timeoutMs: 500,
       apiKey: 'not-a-real-key',
     });
+  });
+
+  it('fails without sites, and says where to copy them from', () => {
+    expect(() => loadSettings(environment(UMAMI, SECRETS))).toThrow(
+      /is required: copy the sites block from config\.example\.yaml\s+→ at sites/,
+    );
+  });
+
+  it('fails with an empty list of sites', () => {
+    expect(() => loadSettings(environment(`sites: {}\n${UMAMI}`, SECRETS))).toThrow(
+      /at least one site/,
+    );
+  });
+
+  it('rejects a website ID that is not a UUID', () => {
+    const config = CONFIG.replace('3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e', 'interledger.org');
+    expect(() => loadSettings(environment(config, SECRETS))).toThrow(/websiteId/);
+  });
+
+  it('rejects a site key that cannot be a context folder name', () => {
+    const config = CONFIG.replace('example-org:', 'Example_Org:');
+    expect(() => loadSettings(environment(config, SECRETS))).toThrow(/like a context folder/);
+  });
+
+  it('rejects an unknown key in a site', () => {
+    const config = CONFIG.replace('    websiteId:', '    threshold: 5\n    websiteId:');
+    expect(() => loadSettings(environment(config, SECRETS))).toThrow(/threshold/);
+  });
+
+  it('rejects a negative low-volume threshold', () => {
+    const config = CONFIG.replace('    websiteId:', '    lowVolumeThreshold: -1\n    websiteId:');
+    expect(() => loadSettings(environment(config, SECRETS))).toThrow(/lowVolumeThreshold/);
   });
 
   it('rejects a log level outside DEBUG, INFO, WARNING and ERROR', () => {

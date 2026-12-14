@@ -1,0 +1,102 @@
+import { describe, expect, it } from 'vitest';
+import { collectReportData } from '../src/report/reportData.js';
+import type { TimeRange } from '../src/report/windows.js';
+import {
+  UmamiRequestError,
+  type WebsiteStats,
+  type WebsiteStatsFetcher,
+} from '../src/umami/stats.js';
+import { WEBSITE_ID, WINDOW_STATS } from './helpers.js';
+
+const SITE = { site: 'example-org', websiteId: WEBSITE_ID, lowVolumeThreshold: 100 };
+const PERIOD_START = Date.UTC(2026, 10, 30);
+const COLLECTED_AT = new Date('2026-12-14T06:30:00Z');
+const PERIOD_STATS: WebsiteStats = {
+  pageviews: 20_957,
+  visitors: 7_964,
+  visits: 11_703,
+  bounces: 9_245,
+  totaltimeSeconds: 936_240,
+};
+
+// Answers the period with PERIOD_STATS and every block with WINDOW_STATS, and
+// records each request.
+function recordingFetcher(): WebsiteStatsFetcher & { requests: [string, TimeRange][] } {
+  const requests: [string, TimeRange][] = [];
+  const fetcher: WebsiteStatsFetcher = (websiteId, range) => {
+    requests.push([websiteId, range]);
+    return Promise.resolve(range.startAt === PERIOD_START ? PERIOD_STATS : WINDOW_STATS);
+  };
+  return Object.assign(fetcher, { requests });
+}
+
+describe('collectReportData', () => {
+  it('asks for the period and the 12 blocks before it, for the site', async () => {
+    const fetcher = recordingFetcher();
+
+    await collectReportData(SITE, '2026-12-13', fetcher, COLLECTED_AT);
+
+    expect(fetcher.requests).toHaveLength(13);
+    expect(fetcher.requests.map(([websiteId]) => websiteId)).toEqual(Array(13).fill(WEBSITE_ID));
+    const ranges = fetcher.requests.map(([, range]) => range);
+    expect(ranges).toContainEqual({ startAt: PERIOD_START, endAt: Date.UTC(2026, 11, 14) - 1 });
+    expect(ranges).toContainEqual({
+      startAt: Date.UTC(2026, 5, 15),
+      endAt: Date.UTC(2026, 5, 29) - 1,
+    });
+  });
+
+  it('describes the period and its baselines', async () => {
+    const data = await collectReportData(SITE, '2026-12-13', recordingFetcher(), COLLECTED_AT);
+
+    expect(data).toMatchObject({
+      site: 'example-org',
+      websiteId: WEBSITE_ID,
+      collectedAt: '2026-12-14T06:30:00.000Z',
+      period: { from: '2026-11-30', to: '2026-12-13' },
+      baselines: {
+        threeMonths: { from: '2026-09-07', to: '2026-11-29', blockCount: 6 },
+        sixMonths: { from: '2026-06-15', to: '2026-11-29', blockCount: 12 },
+      },
+    });
+    expect(data.notes.length).toBeGreaterThan(0);
+  });
+
+  it('puts the period figures and the blocks in the traffic section', async () => {
+    const data = await collectReportData(SITE, '2026-12-13', recordingFetcher(), COLLECTED_AT);
+
+    expect(data.traffic.period).toMatchObject(PERIOD_STATS);
+    expect(data.traffic.threeMonths).toMatchObject(WINDOW_STATS);
+    expect(data.traffic.blocks[0]).toEqual({
+      from: '2026-06-15',
+      to: '2026-06-28',
+      ...WINDOW_STATS,
+    });
+  });
+
+  it("uses the site's low-volume threshold", async () => {
+    const data = await collectReportData(
+      { ...SITE, lowVolumeThreshold: 1_000_000 },
+      '2026-12-13',
+      recordingFetcher(),
+      COLLECTED_AT,
+    );
+
+    expect(data.traffic.changes.visitors.threeMonths).toEqual({
+      percentChange: null,
+      lowVolume: true,
+    });
+  });
+
+  it('fails the whole report when one request fails', async () => {
+    const failure = new UmamiRequestError('Umami did not answer within 1000 ms.');
+    const fetcher: WebsiteStatsFetcher = (_websiteId, range) =>
+      range.startAt === Date.UTC(2026, 5, 15)
+        ? Promise.reject(failure)
+        : Promise.resolve(WINDOW_STATS);
+
+    await expect(collectReportData(SITE, '2026-12-13', fetcher, COLLECTED_AT)).rejects.toBe(
+      failure,
+    );
+  });
+});

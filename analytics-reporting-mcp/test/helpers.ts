@@ -5,7 +5,9 @@ import { Writable } from 'node:stream';
 import { loadContextCatalog } from '../src/context/catalog.js';
 import { createLogger, type Logger } from '../src/logger.js';
 import type { ReportContextSource } from '../src/tools/getReportContext.js';
-import type { UmamiSettings } from '../src/settings.js';
+import type { ReportDataSource } from '../src/tools/getReportData.js';
+import type { SitesSettings, UmamiSettings } from '../src/settings.js';
+import type { WebsiteStats, WebsiteStatsFetcher } from '../src/umami/stats.js';
 
 export function writeTempFile(name: string, content: string): string {
   const path = join(mkdtempSync(join(tmpdir(), 'analytics-reporting-mcp-')), name);
@@ -74,3 +76,27 @@ export const umamiSettings: UmamiSettings = {
   timeoutMs: 1_000,
   apiKey: 'not-a-real-key',
 };
+
+export const WEBSITE_ID = '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e';
+
+export const SITES: SitesSettings = {
+  'example-org': { websiteId: WEBSITE_ID, lowVolumeThreshold: 100 },
+};
+
+// The figures every window has, unless a test says otherwise.
+export const WINDOW_STATS: WebsiteStats = {
+  pageviews: 3_000,
+  visitors: 1_000,
+  visits: 1_500,
+  bounces: 750,
+  totaltimeSeconds: 150_000,
+};
+
+// The report data of a server whose clock reads NOW, on 2026-12-14 in UTC.
+export const NOW = '2026-12-14T06:30:00.000Z';
+
+export function reportDataSource(
+  fetchStats: WebsiteStatsFetcher = () => Promise.resolve(WINDOW_STATS),
+): ReportDataSource {
+  return { sites: SITES, fetchStats, now: () => new Date(NOW) };
+}

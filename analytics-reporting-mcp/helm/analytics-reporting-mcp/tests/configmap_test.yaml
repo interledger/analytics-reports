@@ -22,6 +22,10 @@ tests:
               host: 0.0.0.0
               port: 3000
               transport: http
+            sites:
+              interledger-org:
+                lowVolumeThreshold: 100
+                websiteId: 50d81dd1-bd02-4f82-8a55-34a09ccbbbd9
             umami:
               apiUrl: https://umami.example.com/api
               timeoutMs: 10000

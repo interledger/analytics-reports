@@ -1,8 +1,8 @@
 # analytics-reporting-mcp
 
-An MCP server that will pull predefined datasets from the Umami API, so reports can be built from them. It also serves the [context files](../README.md#context-files) that explain the data.
+An MCP server that pulls the figures of the biweekly report from the Umami API and serves the [context files](../README.md#context-files) that explain them. The agent gives both to Claude, which writes the report's sections. A later tool of this server will fill the PDF template with them (see [How it works](../README.md#how-it-works)).
 
-> **Status:** skeleton. The server runs, can check its connection to Umami and serves the context files. It does not pull any datasets yet.
+> **Status:** `getReportData` returns the first section of the report, `traffic` (the period against the 3- and 6-month baselines). The other report sections and the PDF template are not built yet.
 
 ## Tools
 
@@ -10,9 +10,37 @@ An MCP server that will pull predefined datasets from the Umami API, so reports 
 | --- | --- |
 | `isUmamiConnected` | Checks that the Umami API can be reached and accepts the configured API key. Returns `reachable`, `authenticated`, `apiUrl` and a one-line `message`. A failed check is a normal result, not an error. |
 | `getVersion` | Returns the server's `name` and `version`. A released image reports its release version. A local build reports `0.0.0-dev`. |
+| `getReportData` | Takes a `site` (a key of `sites` in the config file, for example `interledger-org`) and an optional `to`, the last day of the period (`YYYY-MM-DD`, UTC, before today; default yesterday). Returns the Umami figures of the report for the 14 days ending on `to`, with the changes against the 3- and 6-month baselines already worked out. See [Report data](#report-data). An unknown site, a period that is not over, or a failed Umami request is an error. |
 | `getReportContext` | Takes a `site` (a folder of `context/`, for example `interledger-org`) and a reporting period (`from` and `to`, `YYYY-MM-DD`). Returns the context documents for that report, each with its whole text: the files for every site, the site's own files, and of the dated files (those with `sent_at`, such as newsletter issues) only the ones sent in the period or in the `context.lookbackDays` before it. An unknown site is an error that lists the known sites. |
 
-Every tool only reads. `isUmamiConnected` reads the current user (`GET /me`) with the API key. Only a reachable Umami that accepts the key answers with a user. The check does not follow redirects, so the key goes only to the configured URL.
+Every tool only reads. `getReportData` makes 13 requests to `GET /websites/:websiteId/stats`, one for each 2-week window, and fails if any of them fails: a report is never built from part of its data. `isUmamiConnected` reads the current user (`GET /me`) with the API key. Only a reachable Umami that accepts the key answers with a user. The check does not follow redirects, so the key goes only to the configured URL.
+
+## Report data
+
+`getReportData` returns one key per report section, next to the windows of the report. Every figure has a fixed dotted path. These paths are the interface for the PDF template and for the figure references Claude writes in the report's sections (it never types a number), so renaming one is a breaking change. Units are in the key names.
+
+**Windows** (whole days, UTC): the period is the 14 days ending on `to`. Before it come 12 back-to-back 14-day blocks. The 3-month baseline is the latest 6 blocks (84 days), the 6-month baseline all 12 (168 days).
+
+| Path | Meaning |
+| --- | --- |
+| `site`, `websiteId` | The site and its website ID in Umami |
+| `collectedAt` | When the figures were requested from Umami, ISO 8601 in UTC. Umami can still revise a past period slightly, so the figure check and the template use this response, never a new fetch |
+| `period.from`, `period.to` | The 14 days of the report |
+| `baselines.threeMonths`, `baselines.sixMonths` | `from`, `to` and `blockCount` of each baseline |
+| `notes` | How to read the figures (visitor estimates, monthly visitor ID) |
+| `traffic.<window>.visitors` / `.visits` / `.pageviews` / `.bounces` / `.totaltimeSeconds` | Counts. `<window>` is `period`, `threeMonths` or `sixMonths`. Baselines are the mean per block, rounded |
+| `traffic.<window>.bounceRatePercent` | Bounces ÷ visits × 100, 1 decimal. `null` without visits |
+| `traffic.<window>.avgVisitDurationSeconds` | Time ÷ visits, whole seconds. `null` without visits |
+| `traffic.changes.<metric>.<baseline>.percentChange` | Change of the period against the baseline, in %, 1 decimal. `<metric>` is `visitors`, `visits`, `pageviews` or `avgVisitDurationSeconds`; `<baseline>` is `threeMonths` or `sixMonths` |
+| `traffic.changes.bounceRatePercent.<baseline>.pointChange` | Change in percentage points, 1 decimal |
+| `traffic.changes.<metric>.<baseline>.lowVolume` | `true` when the period or the baseline is below the site's `lowVolumeThreshold` (for rates: its visits). The change is then `null`: report low volume, not a % |
+| `traffic.blocks[]` | The raw Umami figures of each block, oldest first, so every baseline can be traced |
+
+Changes are worked out from the figures as returned (rounded), so a reader who redoes the arithmetic gets the same result. Halves round away from zero (−2.25 → −2.3). A change is also `null` when the baseline is 0.
+
+Each stats request is retried once, after 1 s, on a server error, timeout or network failure. A second failure, or any other failure, fails the call: a report is never built from part of its data.
+
+Windows before 2026-09-02 come from the old interledger.org site. Totals can be compared across that date; paths and events can't (see `context/interledger-org/intorg-analytics-guide.md`). Known gaps in the Umami data, and when each site's tracking began, are listed in [`context/umami.md`](../context/umami.md). Umami returns zeros for days before tracking began, and the baselines average them in.
 
 ## Resources
 
@@ -28,12 +56,14 @@ The server reads two YAML files when it starts. It refuses to start if either fi
 
 | File | Environment variable | Example | What it holds |
 | --- | --- | --- | --- |
-| Config | `CONFIG_FILE` (default `config.yaml`) | [`config.example.yaml`](config.example.yaml) | Logging, transport, listen address, context folder and Umami API URL |
+| Config | `CONFIG_FILE` (default `config.yaml`) | [`config.example.yaml`](config.example.yaml) | Logging, transport, listen address, context folder, sites and Umami API URL |
 | Secrets | `SECRETS_FILE` (default `secrets.yaml`) | [`secrets.example.yaml`](secrets.example.yaml) | Umami API key |
 
 These two paths are the only environment variables ([`.env.example`](.env.example)). `config.yaml`, `secrets.yaml` and `.env` are gitignored.
 
 `umami.apiUrl` must use `https`. Plain `http` is allowed only for `localhost`, `127.0.0.1` and `[::1]`, because the API key is sent to this URL. It must not hold credentials (`user:password@`). If Umami answers with a redirect, set `apiUrl` to the final URL.
+
+`sites` lists the sites the reports cover, by the name of their folder in the context folder (for example `interledger-org`). Each has a `websiteId`, the site's website ID in Umami (Settings → Websites), and a `lowVolumeThreshold` (default 100). `sites` is required: the server refuses to start without at least one site, or when a site has no folder in the context folder.
 
 `context.directory` is the context folder: `/app/context` by default, the folder in the image. Locally, `../context`. `context.lookbackDays` (default 31) is how many days before a reporting period a dated document still belongs to its report: a newsletter can drive traffic for weeks.
 
@@ -64,6 +94,8 @@ cp config.example.yaml config.yaml
 cp secrets.example.yaml secrets.yaml   # then fill in the Umami API key
 npm run dev                            # or: npm run build && npm start
 ```
+
+A `config.yaml` copied before `sites` existed makes the server refuse to start (`sites … is required`). Copy the `sites` block from `config.example.yaml` into it.
 
 Add it to Claude Code:
 
@@ -102,7 +134,10 @@ src/
   logger.ts               # pino logger: readable or JSON lines, to stderr
   version.ts              # Name and version from package.json
   tools/                  # One file per MCP tool
+  report/                 # The report data: windows, one module per section, the whole output
+  umami/client.ts         # Requests to the Umami API, and errors that never show the API key
   umami/connection.ts     # The Umami connection check
+  umami/stats.ts          # GET /websites/:id/stats for one time range
   transports/http.ts      # Streamable HTTP server, /mcp and /healthz
 test/                     # Vitest unit tests
 helm/analytics-reporting-mcp/   # Helm chart, with helm-unittest tests in tests/
@@ -155,3 +190,6 @@ To see the next version locally: `scripts/next-version.sh auto` (or `patch`). It
 - **git-cliff for versioning:** it reads conventional commits and can limit them to one folder, which this repository needs, because other parts of it will be released on their own. `scripts/next-version.sh` adds the first version and the manual patch release.
 - **The context in the image:** each release carries the context of its commit, so a report can be traced to the exact context it used, and the server needs no access to git at run time. The Docker build context stays `analytics-reporting-mcp/`; the context folder is a second, named build context.
 - **The `common` library chart** from [interledger/charts](https://github.com/interledger/charts), like other Interledger charts.
+- **Baselines are the average of 2-week blocks**, not a 3- or 6-month window divided by its length. Umami counts a visitor once per window, and a visitor's ID stays the same for a calendar month. Someone who visits in two blocks of the same month is 2 visitors in the blocks but 1 in the whole window, so dividing the whole window undercounts visitors (about 5% on interledger.org in December 2026). Blocks count visitors the same way as the 2-week period, so the comparison is like for like. See the comment at the top of [`src/report/traffic.ts`](src/report/traffic.ts).
+- **The tool works out the changes**, so Claude does no arithmetic and every number in the report traces back to Umami. A change on a count below `lowVolumeThreshold` is `null` and flagged, because a % of a small number is noise.
+- **Website IDs in `config.yaml`, not in the image:** a website ID belongs to one Umami instance (another Umami gives the site another ID), so it sits next to `umami.apiUrl`. The chart's `values.yaml` ships the defaults. The server refuses to start without a site, or when a site has no context folder, so a stale config or a typo fails before any report.

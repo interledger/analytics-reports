@@ -19,7 +19,7 @@ This project automates that work. It pulls data from Umami, uses AI to analyse i
 **F.A.B** (Frontend Assistant Bot) is the agent in Slack. Anyone can talk to it in `#no-more-manualytics`. F.A.B is a [Hermes Agent](https://github.com/NousResearch/hermes-agent) with several profiles, one for each job. The `analyticsbot` profile answers in `#no-more-manualytics` and uses two MCP servers:
 
 - **Umami MCP:** Umami's official MCP server. It gives direct, read-only access to the Umami data, to answer questions in the channel.
-- **`analytics-reporting-mcp`:** this repo's MCP server. It returns predefined datasets, serves the [context files](#context-files), and generates a report from a predefined template.
+- **`analytics-reporting-mcp`:** this repo's MCP server. It returns the report's figures (`getReportData`), serves the [context files](#context-files) (`getReportContext`), and will generate the **PDF** report from a predefined template.
 
 ```mermaid
 flowchart LR
@@ -50,11 +50,11 @@ flowchart LR
     profile -- "answers, reports" --> channel
 ```
 
-- **Scheduled reports:** Hermes Agent's own cron scheduler tells F.A.B to generate the predefined reports on a regular schedule. It gets each report's dataset from `analytics-reporting-mcp`, uses the LLM to write the report's sections from that dataset, has `analytics-reporting-mcp` generate the report from its template, and posts it to the configured Slack channel.
+- **Scheduled reports:** Hermes Agent's own cron scheduler tells F.A.B to generate the predefined reports on a regular schedule. It gets each report's figures and context from `analytics-reporting-mcp`, uses the LLM to write the report's sections from them, has `analytics-reporting-mcp` fill the PDF template with the sections, and posts the PDF to the configured Slack channel.
 - **Questions:** anyone in `#no-more-manualytics` can ask F.A.B about the analytics. It answers with the Umami MCP.
 - **Scope:** the `analyticsbot` profile has no file, web search, browser or terminal tools. It can only use its two MCP servers. It only reads analytics, and cannot change Umami.
 
-> _TBD:_ the report tools of `analytics-reporting-mcp` are planned; today the profile uses only the Umami MCP.
+> _TBD:_ `getReportData` and `getReportContext` exist; `renderReport` (the PDF) is planned. The profile doesn't use `analytics-reporting-mcp` yet: today it uses only the Umami MCP.
 
 ## What the report covers
 
@@ -76,11 +76,13 @@ It gives insight into:
 Each scheduled report follows these steps. See [Architecture](#architecture) for the parts.
 
 1. **Schedule:** a Hermes cron job tells F.A.B to generate a predefined report.
-2. **Collect:** F.A.B gets the report's dataset for the reporting periods from `analytics-reporting-mcp`, which reads it from the Umami API.
-3. **Analyse:** F.A.B gets the context for the site and period from `analytics-reporting-mcp`. The LLM writes the report's sections from the dataset and the context, and returns them as structured data.
-4. **Check:** every figure in the sections must match the dataset. _TBD:_ where this check runs.
-5. **Write up:** `analytics-reporting-mcp` generates the report from its predefined template and the sections.
-6. **Deliver:** F.A.B posts the report to the configured Slack channel, where anyone can follow it.
+2. **Collect:** F.A.B calls `getReportData` on `analytics-reporting-mcp`, which reads the figures from the Umami API: the 2-week period against the 3- and 6-month baselines, with the changes already worked out.
+3. **Analyse:** F.A.B calls `getReportContext` for the site and period. The LLM writes the report's sections from the figures and the context, as structured data (JSON): prose, plus references to figures by their path in the `getReportData` output (for example `traffic.changes.visitors.threeMonths`). It never types a number itself.
+4. **Check:** every figure reference in the sections must exist in the `getReportData` output.
+5. **Write up:** the LLM passes the sections to a tool of `analytics-reporting-mcp` (planned: `renderReport`), which checks the references, takes the numbers from the data and fills the predefined **PDF** template. A rejected input goes back to the LLM, which fixes it in the same run.
+6. **Deliver:** F.A.B posts the PDF to the configured Slack channel, where anyone can follow it.
+
+> _TBD:_ can Hermes upload a file from an MCP tool result to Slack? If not, `analytics-reporting-mcp` would post the PDF itself, with its own Slack token. Test this before building `renderReport`.
 
 The datasets and the report templates live in this repo, in `analytics-reporting-mcp`, so changes to them are version-controlled and reviewed like any other code.
 
@@ -125,7 +127,7 @@ To add an issue, create a new file named `YYYY-MM.md` and follow the structure o
 
 The project is built for interledger.org first, but it's designed so other sites, such as Rhyza, Web Monetization and Open Payments, can use it with simple config changes.
 
-To add a site, create a config file in `config/` with the site's Umami details, branding and report recipients.
+To add a site, create its `context/<site>/` folder and add it to `sites:` in the MCP's config (`analytics-reporting-mcp/config.example.yaml` and the Helm values) with its Umami website ID. The server refuses to start when a site has no context folder.
 
 > _TBD:_ config format and an example file will be added once the build approach is agreed.
 
@@ -135,7 +137,7 @@ To add a site, create a config file in `config/` with the site's Umami details, 
 analytics-reports/
 ├── .github/workflows/        # CI and releases of analytics-reporting-mcp
 ├── analytics-reporting-mcp/  # MCP server for Umami data (TypeScript, Docker image, Helm chart)
-├── config/     # Site configs (interledger.org first)
+├── config/     # Report-side site settings (branding, recipients), if they land here. Not built
 ├── prompts/    # AI prompts and report templates
 ├── context/    # Context sources, e.g. the ILF newsletter
 │   └── interledger-org/
@@ -153,7 +155,7 @@ analytics-reports/
 
 ### Analytics reporting MCP server
 
-[`analytics-reporting-mcp/`](analytics-reporting-mcp/) is a TypeScript MCP server that will pull predefined datasets from the Umami API for the reports, and generate a report from a predefined template. Today it has three tools: `isUmamiConnected` checks that Umami can be reached and accepts the credentials, `getVersion` returns the server version, and `getReportContext` returns the context files for a site and reporting period. It also serves every context file as an MCP resource. It is configured with YAML files and ships as a Docker image and a Helm chart.
+[`analytics-reporting-mcp/`](analytics-reporting-mcp/) is a TypeScript MCP server that pulls the report's figures from the Umami API and will generate the PDF report from a predefined template. Today it has four tools: `getReportData` returns the figures of the biweekly report for a site (so far its `traffic` section), `getReportContext` returns the context files for a site and reporting period, `isUmamiConnected` checks that Umami can be reached and accepts the credentials, and `getVersion` returns the server version. It also serves every context file as an MCP resource. It is configured with YAML files and ships as a Docker image and a Helm chart.
 
 Every merge to `main` that changes the folder releases a new version. The version comes from the conventional commits (`feat:` bumps the minor version, `fix:` and other changes the patch version, a breaking change the major version), and the image and the chart always share it. The release workflow can also be run by hand to release a patch.
 

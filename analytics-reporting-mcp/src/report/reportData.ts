@@ -1,0 +1,86 @@
+// The data of one report: its windows, then one key per section. A new
+// report item adds a section next to `traffic`.
+
+import { z } from 'zod';
+import type { WebsiteStatsFetcher } from '../umami/stats.js';
+import { buildTrafficSection, trafficSectionSchema } from './traffic.js';
+import { baselineBlocks, reportWindows, windowTimeRange, type DateWindow } from './windows.js';
+
+const REPORT_NOTES = [
+  'Visitor counts are estimates: Umami tracks without cookies, and ad blockers hide some visits.',
+  'A visitor ID resets on the 1st of each month and with a new IP address or browser, so a returning visitor can count again.',
+];
+
+const dateWindowSchema = z.object({
+  from: z.string().describe('The first day, YYYY-MM-DD, in UTC.'),
+  to: z.string().describe('The last day, YYYY-MM-DD, in UTC.'),
+});
+
+const baselineSchema = dateWindowSchema.extend({
+  blockCount: z.number().describe('The number of 2-week blocks averaged.'),
+});
+
+export const reportDataSchema = z.object({
+  site: z.string(),
+  websiteId: z.string().describe('The website ID in Umami.'),
+  collectedAt: z
+    .string()
+    .describe(
+      'When the figures were requested from Umami, ISO 8601 in UTC. Umami can still revise ' +
+        'a past period slightly, so check and render the report from this response, not a new one.',
+    ),
+  period: dateWindowSchema.describe('The 14 days the report covers.'),
+  baselines: z.object({ threeMonths: baselineSchema, sixMonths: baselineSchema }),
+  notes: z.array(z.string()).describe('How to read the figures.'),
+  traffic: trafficSectionSchema.describe(
+    'The period against the 3- and 6-month baselines: visitors, visits, views, bounce rate and visit duration.',
+  ),
+});
+
+export type ReportData = z.infer<typeof reportDataSchema>;
+
+export interface ReportSite {
+  site: string;
+  websiteId: string;
+  lowVolumeThreshold: number;
+}
+
+// Fetches every window at once. One failed request fails the whole report:
+// a report is never built from part of its data. `collectedAt` is the time
+// the requests start.
+export async function collectReportData(
+  reportSite: ReportSite,
+  to: string,
+  fetchStats: WebsiteStatsFetcher,
+  collectedAt: Date,
+): Promise<ReportData> {
+  const { period, blocks } = reportWindows(to);
+  const statsOf = (window: DateWindow) => fetchStats(reportSite.websiteId, windowTimeRange(window));
+  const [periodStats, blockStats] = await Promise.all([
+    statsOf(period),
+    Promise.all(blocks.map(async (window) => ({ window, stats: await statsOf(window) }))),
+  ]);
+  const baselines = baselineBlocks(blocks);
+  return {
+    site: reportSite.site,
+    websiteId: reportSite.websiteId,
+    collectedAt: collectedAt.toISOString(),
+    period,
+    baselines: {
+      threeMonths: baselineOf(baselines.threeMonths),
+      sixMonths: baselineOf(baselines.sixMonths),
+    },
+    notes: [...REPORT_NOTES],
+    traffic: buildTrafficSection(periodStats, blockStats, reportSite.lowVolumeThreshold),
+  };
+}
+
+// `blocks` is never empty: baselineBlocks checks their number.
+function baselineOf(blocks: readonly DateWindow[]) {
+  const first = blocks[0];
+  const last = blocks.at(-1);
+  if (first === undefined || last === undefined) {
+    throw new Error('A baseline needs at least one block.');
+  }
+  return { from: first.from, to: last.to, blockCount: blocks.length };
+}
