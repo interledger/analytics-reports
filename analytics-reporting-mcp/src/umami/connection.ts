@@ -12,7 +12,6 @@ export type UmamiConnectionStatus = z.infer<typeof umamiConnectionStatusSchema>;
 
 export type Fetch = typeof fetch;
 
-const API_KEY_HEADER = 'x-umami-api-key';
 const CURRENT_USER_PATH = 'me';
 const currentUserResponseSchema = z.object({ user: z.object({ id: z.string().min(1) }) });
 const FETCH_FAILED = 'fetch failed';
@@ -54,8 +53,8 @@ export async function checkUmamiConnection(
 
 async function requestJson(umami: UmamiSettings, path: string, fetchImpl: Fetch): Promise<unknown> {
   const response = await fetchImpl(endpointUrl(umami.apiUrl, path), {
-    headers: { accept: 'application/json', [API_KEY_HEADER]: umami.apiKey },
-    // A redirect could carry the API key header to another origin.
+    headers: { accept: 'application/json', authorization: `Bearer ${umami.apiKey}` },
+    // A redirect could carry the API key to another origin.
     redirect: 'manual',
     signal: AbortSignal.timeout(umami.timeoutMs),
   });
