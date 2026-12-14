@@ -14,7 +14,47 @@ Our interledger.org Umami analytics hold useful insights, but getting them out i
 
 This project automates that work. It pulls data from Umami, uses AI to analyse it and write up the findings, and posts a standardised, well-designed report to a dedicated, open Slack channel for the Comms and Frontend teams on a regular schedule.
 
+### Architecture
 
+**F.A.B** (Frontend Assistant Bot) is the agent in Slack. Anyone can talk to it in `#no-more-manualytics`. F.A.B is a [Hermes Agent](https://github.com/NousResearch/hermes-agent) with several profiles, one for each job. The `analyticsbot` profile answers in `#no-more-manualytics` and uses two MCP servers:
+
+- **Umami MCP:** Umami's official MCP server. It gives direct, read-only access to the Umami data, to answer questions in the channel.
+- **`analytics-reporting-mcp`:** this repo's MCP server. It returns predefined datasets and generates a report from a predefined template.
+
+```mermaid
+flowchart LR
+    people(["Comms and Frontend teams"])
+
+    subgraph slack["Slack"]
+        channel["#no-more-manualytics"]
+    end
+
+    subgraph fab["F.A.B: Hermes Agent"]
+        cron["Hermes cron"]
+        profile["analyticsbot profile<br/>MCP tools only"]
+    end
+
+    llm["LLM"]
+    umamiMcp["Umami MCP<br/>Umami's official server"]
+    reportMcp["analytics-reporting-mcp<br/>datasets and report templates"]
+    umami[("Umami<br/>interledger.org analytics")]
+
+    people -- "ask questions" --> channel
+    channel -- "mentions" --> profile
+    cron -- "generate the report" --> profile
+    profile <-->|"write the report sections"| llm
+    profile -- "ad hoc questions" --> umamiMcp
+    profile -- "datasets, report from a template" --> reportMcp
+    umamiMcp --> umami
+    reportMcp -- "Umami API" --> umami
+    profile -- "answers, reports" --> channel
+```
+
+- **Scheduled reports:** Hermes Agent's own cron scheduler tells F.A.B to generate the predefined reports on a regular schedule. It gets each report's dataset from `analytics-reporting-mcp`, uses the LLM to write the report's sections from that dataset, has `analytics-reporting-mcp` generate the report from its template, and posts it to the configured Slack channel.
+- **Questions:** anyone in `#no-more-manualytics` can ask F.A.B about the analytics. It answers with the Umami MCP.
+- **Scope:** the `analyticsbot` profile has no file, web search, browser or terminal tools. It can only use its two MCP servers. It only reads analytics, and cannot change Umami.
+
+> _TBD:_ the report tools of `analytics-reporting-mcp` are planned; today the profile uses only the Umami MCP.
 
 ## What the report covers
 
@@ -33,21 +73,16 @@ It gives insight into:
 
 ## How it works
 
-```
-Cron ──► Collection script ──► Hermes Agent ──► Claude ──► Report template ──► Slack channel
-         (Umami API)           (orchestrates)   (JSON)     (filled in)
-                                    ▲
-                     context/ (newsletter, event schema)
-```
+Each scheduled report follows these steps. See [Architecture](#architecture) for the parts.
 
-1. **Schedule:** a cron job triggers each run.
-2. **Collect:** a collection script pulls the latest data for the reporting periods from the Umami API.
-3. **Analyse:** Hermes Agent orchestrates the run. It sends the data, with the context files, to Claude, which analyses it and returns the findings as a structured JSON object.
-4. **Check:** confirm that every figure in the report matches the source data
-5. **Write up:** the agent fills in a consistently defined report template with the findings.
-6. **Deliver:** the finished report is posted to a dedicated Slack channel, where anyone can follow it.
+1. **Schedule:** a Hermes cron job tells F.A.B to generate a predefined report.
+2. **Collect:** F.A.B gets the report's dataset for the reporting periods from `analytics-reporting-mcp`, which reads it from the Umami API.
+3. **Analyse:** the LLM writes the report's sections from the dataset and the context files, and returns them as structured data.
+4. **Check:** every figure in the sections must match the dataset. _TBD:_ where this check runs.
+5. **Write up:** `analytics-reporting-mcp` generates the report from its predefined template and the sections.
+6. **Deliver:** F.A.B posts the report to the configured Slack channel, where anyone can follow it.
 
-The collection script and the report template live in this repo, so changes to them are version-controlled and reviewed like any other code.
+The datasets and the report templates live in this repo, in `analytics-reporting-mcp`, so changes to them are version-controlled and reviewed like any other code.
 
 ## Context files
 
@@ -116,7 +151,7 @@ analytics-reports/
 
 ### Analytics reporting MCP server
 
-[`analytics-reporting-mcp/`](analytics-reporting-mcp/) is a TypeScript MCP server that will pull predefined datasets from the Umami API for the reports. Today it is a skeleton with two tools: `isUmamiConnected` checks that Umami can be reached and accepts the credentials, and `getVersion` returns the server version. It is configured with YAML files and ships as a Docker image and a Helm chart.
+[`analytics-reporting-mcp/`](analytics-reporting-mcp/) is a TypeScript MCP server that will pull predefined datasets from the Umami API for the reports, and generate a report from a predefined template. Today it is a skeleton with two tools: `isUmamiConnected` checks that Umami can be reached and accepts the credentials, and `getVersion` returns the server version. It is configured with YAML files and ships as a Docker image and a Helm chart.
 
 Every merge to `main` that changes the folder releases a new version. The version comes from the conventional commits (`feat:` bumps the minor version, `fix:` and other changes the patch version, a breaking change the major version), and the image and the chart always share it. The release workflow can also be run by hand to release a patch.
 
