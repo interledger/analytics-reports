@@ -1,0 +1,5 @@
+{{- define "analytics-reporting-mcp.service" -}}
+{{- end }}
+{{- if .Values.app.enabled }}
+{{- include "common.svc" (list . .Values.app.service .Values.app "analytics-reporting-mcp.service") }}
+{{- end }}

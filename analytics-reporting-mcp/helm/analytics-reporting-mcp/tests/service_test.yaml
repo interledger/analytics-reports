@@ -1,0 +1,28 @@
+suite: analytics-reporting-mcp - service
+templates:
+  - service.yaml
+values:
+  - ../ci/minimal-values.yaml
+tests:
+  - it: is named <fullname>-service and selects the deployment's pods
+    set:
+      fullnameOverride: analytics-reporting-mcp
+    asserts:
+      - equal:
+          path: metadata.name
+          value: analytics-reporting-mcp-service
+      - equal:
+          path: spec.ports[0]
+          value: { name: http, port: 80, targetPort: http, protocol: TCP }
+      - equal:
+          path: spec.selector
+          value:
+            app.kubernetes.io/name: analytics-reporting-mcp
+            app.kubernetes.io/instance: analytics-reporting-mcp
+
+  - it: renders nothing when disabled
+    set:
+      app.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0

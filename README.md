@@ -96,6 +96,8 @@ To add a site, create a config file in `config/` with the site's Umami details, 
 
 ```
 analytics-reports/
+├── .github/workflows/        # CI and releases of analytics-reporting-mcp
+├── analytics-reporting-mcp/  # MCP server for Umami data (TypeScript, Docker image, Helm chart)
 ├── config/     # Site configs (interledger.org first)
 ├── prompts/    # AI prompts and report templates
 ├── context/    # Context sources, e.g. the ILF newsletter
@@ -110,7 +112,15 @@ analytics-reports/
 
 ## Getting started
 
-> _TBD:_ setup and run instructions will be added once the tech stack is chosen.
+> _TBD:_ setup and run instructions for the full report pipeline will be added once the tech stack is chosen.
+
+### Analytics reporting MCP server
+
+[`analytics-reporting-mcp/`](analytics-reporting-mcp/) is a TypeScript MCP server that will pull predefined datasets from the Umami API for the reports. Today it is a skeleton with two tools: `isUmamiConnected` checks that Umami can be reached and accepts the credentials, and `getVersion` returns the server version. It is configured with YAML files and ships as a Docker image and a Helm chart.
+
+Every merge to `main` that changes the folder releases a new version. The version comes from the conventional commits (`feat:` bumps the minor version, `fix:` and other changes the patch version, a breaking change the major version), and the image and the chart always share it. The release workflow can also be run by hand to release a patch.
+
+See [its README](analytics-reporting-mcp/README.md) to run it locally, test it, deploy it, and for how releases work.
 
 ### Prerequisites
 

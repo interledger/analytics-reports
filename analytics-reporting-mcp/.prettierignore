@@ -1,0 +1,5 @@
+dist
+coverage
+helm
+package-lock.json
+*.md

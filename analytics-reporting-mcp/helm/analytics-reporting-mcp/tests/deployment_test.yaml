@@ -1,0 +1,126 @@
+suite: analytics-reporting-mcp - deployment
+templates:
+  - deployment.yaml
+values:
+  - ../ci/minimal-values.yaml
+tests:
+  - it: mounts the config and secrets files
+    asserts:
+      - isKind:
+          of: Deployment
+      - equal:
+          path: spec.template.spec.containers[0].env
+          value:
+            - { name: NODE_ENV, value: production }
+            - { name: CONFIG_FILE, value: /etc/analytics-reporting-mcp/config/config.yaml }
+            - { name: SECRETS_FILE, value: /etc/analytics-reporting-mcp/secrets/secrets.yaml }
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content: { name: config, mountPath: /etc/analytics-reporting-mcp/config, readOnly: true }
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content: { name: secrets, mountPath: /etc/analytics-reporting-mcp/secrets, readOnly: true }
+      - contains:
+          path: spec.template.spec.volumes
+          content: { name: config, configMap: { name: RELEASE-NAME-analytics-reporting-mcp-config } }
+      - contains:
+          path: spec.template.spec.volumes
+          content: { name: secrets, secret: { secretName: RELEASE-NAME-analytics-reporting-mcp-secret } }
+      - exists:
+          path: spec.template.metadata.annotations.analytics-reporting-mcp-config-sha256
+      - exists:
+          path: spec.template.metadata.annotations.analytics-reporting-mcp-secret-sha256
+
+  - it: runs the image of the chart's appVersion
+    chart:
+      version: 1.2.3
+      appVersion: 1.2.3
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/interledger/analytics-reporting-mcp:1.2.3
+
+  - it: builds the port named http from config.server.port
+    set:
+      config.server.port: 8080
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].ports
+          value:
+            - { name: http, containerPort: 8080, protocol: TCP }
+
+  - it: keeps other ports after the port named http
+    set:
+      app.ports:
+        - { name: metrics, containerPort: 9090, protocol: TCP }
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].ports
+          value:
+            - { name: http, containerPort: 3000, protocol: TCP }
+            - { name: metrics, containerPort: 9090, protocol: TCP }
+
+  - it: fails when app.ports holds a port named http
+    set:
+      app.ports:
+        - { name: http, containerPort: 8080, protocol: TCP }
+    asserts:
+      - failedTemplate:
+          errorMessage: 'app.ports must not contain a port named http: set config.server.port'
+
+  - it: appends app.env, app.volumeMounts and app.volumes
+    set:
+      app.env:
+        - name: EXTRA
+          value: '1'
+      app.volumeMounts:
+        - name: extra
+          mountPath: /extra
+      app.volumes:
+        - name: extra
+          emptyDir: {}
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env[3]
+          value: { name: EXTRA, value: '1' }
+      - equal:
+          path: spec.template.spec.containers[0].volumeMounts[2]
+          value: { name: extra, mountPath: /extra }
+      - equal:
+          path: spec.template.spec.volumes[2]
+          value: { name: extra, emptyDir: {} }
+
+  - it: mounts secretsExternal
+    set:
+      secretsExternal: analytics-reporting-mcp-secrets
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content: { name: secrets, secret: { secretName: analytics-reporting-mcp-secrets } }
+      - notExists:
+          path: spec.template.metadata.annotations.analytics-reporting-mcp-secret-sha256
+
+  - it: probes /healthz
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet.path
+          value: /healthz
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe.httpGet.path
+          value: /healthz
+
+  - it: runs read-only as a non-root user
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem
+          value: true
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.runAsUser
+          value: 1337
+
+  - it: renders nothing when disabled
+    set:
+      app.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0

@@ -1,0 +1,6 @@
+dependencies:
+- name: common
+  repository: oci://ghcr.io/interledger/charts
+  version: 0.11.0
+digest: sha256:7507aff9dbc8410f4e70710d7eadb6372ec91b31d3093fe2b4d5757d0692d19a
+generated: "2026-12-14T08:34:51.569738112+02:00"

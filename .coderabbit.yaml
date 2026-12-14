@@ -1,0 +1,84 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+
+# CodeRabbit reads CLAUDE.md as a coding guideline. The rules for this repository are
+# there and in README.md. Change them there, not here.
+
+language: en-US
+
+reviews:
+  profile: chill
+  high_level_summary: true
+  poem: false
+  in_progress_fortune: false
+  sequence_diagrams: false
+
+  auto_review:
+    enabled: true
+    drafts: false
+
+  # A merge to main that touches analytics-reporting-mcp/ publishes an image and a
+  # chart. A person approves each pull request.
+  auto_approvals:
+    enabled: false
+
+  path_filters:
+    - '!**/package-lock.json'
+    # Vendored dependency, written by `helm dependency update`.
+    - '!**/charts/*.tgz'
+
+  path_instructions:
+    - path: 'analytics-reporting-mcp/src/**'
+      instructions: |
+        src/settings.ts is the only module that reads process.env or the YAML files.
+        Flag any other read of process.env. Flag a secret (Umami password, API key,
+        token) that can reach a log line, an error message or a tool result. Flag a
+        write to stdout (console.log, process.stdout): the stdio transport carries MCP
+        messages there, and logs go to stderr. A new or changed tool needs a test in
+        test/.
+    - path: 'analytics-reporting-mcp/src/umami/**'
+      instructions: |
+        The server only reads from Umami. Flag a request that changes data in Umami.
+        Every Umami request needs the configured timeout and must handle an HTTP error,
+        an answer that is not JSON and a network failure explicitly.
+    - path: 'analytics-reporting-mcp/package.json'
+      instructions: |
+        `version` stays 0.0.0-dev: the release build sets the real version. Flag a hand
+        edit of it. Dependencies are pinned to exact versions.
+    - path: 'analytics-reporting-mcp/helm/**'
+      instructions: |
+        `version` and `appVersion` in Chart.yaml stay 0.0.0-dev: the release workflow
+        packages the chart with the released version. Flag a hand edit of either. A
+        template change needs a matching change in tests/. A removed or renamed value,
+        or a changed default that changes the rendered output, is a breaking change and
+        needs a breaking-change commit (`!` or a BREAKING CHANGE footer).
+    - path: '.github/workflows/**'
+      instructions: |
+        Flag a `pull_request_target` trigger, a permission wider than the job needs, a
+        version set by hand instead of by scripts/next-version.sh, and a change that
+        publishes the image or the chart before the release tag is created. The tag is
+        created first and fails if it exists, so a version is never published twice.
+    - path: 'context/**'
+      instructions: |
+        Flag HubSpot click-tracking URLs (insights.interledger.org/e3t/...), unsubscribe
+        links, personal greetings and any personal data from emails or analytics
+        exports.
+    - path: '**/*.md'
+      instructions: |
+        Documentation uses American English, plain words and short sentences. Flag text
+        that describes a planned feature as working; mark undecided items as _TBD_.
+
+  pre_merge_checks:
+    custom_checks:
+      - name: Conventional commits for releases
+        mode: warning
+        instructions: |
+          Pass if no commit in the pull request changes a file under
+          analytics-reporting-mcp/. Otherwise, each commit that changes a file there sets
+          the next release version: a breaking change (`!` or a BREAKING CHANGE footer)
+          bumps major, `feat` minor, anything else patch. Fail if a commit message does
+          not follow Conventional Commits, if a commit that removes or renames a tool,
+          a config key or a chart value is not marked as breaking, or if a commit that
+          adds a tool or a capability is not `feat`.
+
+chat:
+  allow_non_org_members: false

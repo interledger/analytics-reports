@@ -1,0 +1,50 @@
+suite: analytics-reporting-mcp - configmap
+templates:
+  - configmap.yaml
+values:
+  - ../ci/minimal-values.yaml
+tests:
+  - it: holds the config file with the chart defaults
+    asserts:
+      - isKind:
+          of: ConfigMap
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-analytics-reporting-mcp-config
+      - equal:
+          path: data["config.yaml"]
+          value: |
+            logging:
+              json: true
+              level: INFO
+            server:
+              allowedHosts: []
+              host: 0.0.0.0
+              port: 3000
+              transport: http
+            umami:
+              apiUrl: https://umami.example.com/api
+              auth: login
+              timeoutMs: 10000
+
+  - it: keeps an explicit setting
+    set:
+      config.umami.auth: apiKey
+    asserts:
+      - matchRegex:
+          path: data["config.yaml"]
+          pattern: '(?m)^  auth: apiKey$'
+
+  - it: fails for a transport other than http
+    set:
+      config.server.transport: stdio
+    asserts:
+      - failedTemplate:
+          errorMessage: 'config.server.transport must be http: the chart serves MCP over HTTP'
+
+  - it: renders nothing when disabled
+    set:
+      app.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0

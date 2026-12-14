@@ -1,0 +1,36 @@
+# syntax=docker/dockerfile:1
+
+ARG NODE_IMAGE=node:26-alpine
+
+# The output is plain JavaScript, so every stage but the last runs on the
+# build machine's platform and no emulation is needed for a multi-arch image.
+FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --ignore-scripts
+COPY tsconfig.json tsconfig.build.json ./
+COPY src ./src
+RUN npm run build
+
+FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS production-dependencies
+WORKDIR /app
+ARG VERSION=0.0.0-dev
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --ignore-scripts \
+  && npm pkg set version="${VERSION}"
+
+FROM ${NODE_IMAGE}
+ARG VERSION=0.0.0-dev
+LABEL org.opencontainers.image.source="https://github.com/interledger/analytics-reports" \
+      org.opencontainers.image.description="MCP server that reads predefined datasets from Umami" \
+      org.opencontainers.image.version="${VERSION}"
+ENV NODE_ENV=production \
+    CONFIG_FILE=/etc/analytics-reporting-mcp/config/config.yaml \
+    SECRETS_FILE=/etc/analytics-reporting-mcp/secrets/secrets.yaml
+WORKDIR /app
+COPY --from=production-dependencies /app/package.json ./
+COPY --from=production-dependencies /app/node_modules ./node_modules
+COPY --from=build /app/dist ./dist
+USER 1337:1337
+EXPOSE 3000
+CMD ["node", "dist/main.js"]

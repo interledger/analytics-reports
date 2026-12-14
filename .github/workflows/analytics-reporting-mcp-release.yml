@@ -1,0 +1,192 @@
+name: analytics-reporting-mcp release
+
+# Releases the server when a change to analytics-reporting-mcp/ reaches main.
+# The version comes from the conventional commits since the last release
+# (scripts/next-version.sh). The image, the chart and the git tag all carry
+# that one version.
+#
+# Run the workflow by hand to release again: it releases a patch when no
+# commit since the last release would bump the version.
+#
+# The tag is created before anything is published, and creating it fails if it
+# exists. So each version is published once, from one commit. A run that fails
+# after the tag leaves that version unpublished: run the workflow by hand to
+# release the next patch.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - analytics-reporting-mcp/**
+      - .github/workflows/analytics-reporting-mcp-*.yml
+  workflow_dispatch:
+
+concurrency:
+  group: analytics-reporting-mcp-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/analytics-reporting-mcp
+  CHART_REPOSITORY: oci://ghcr.io/${{ github.repository_owner }}/charts
+  TAG_PREFIX: analytics-reporting-mcp-v
+
+jobs:
+  checks:
+    name: Checks
+    if: github.repository_owner == 'interledger' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/analytics-reporting-mcp-checks.yml
+
+  version:
+    name: Next version
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.next.outputs.version }}
+      notes: ${{ steps.notes.outputs.notes }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: analytics-reporting-mcp/.nvmrc
+      - name: Compute the next version
+        id: next
+        env:
+          BUMP: ${{ github.event_name == 'workflow_dispatch' && 'patch' || 'auto' }}
+        run: |
+          version="$(analytics-reporting-mcp/scripts/next-version.sh "$BUMP")"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          if [[ -z "$version" ]]; then
+            echo "Nothing to release." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Releasing ${TAG_PREFIX}${version}." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Write the release notes
+        id: notes
+        if: steps.next.outputs.version != ''
+        env:
+          VERSION: ${{ steps.next.outputs.version }}
+        run: |
+          previous_tag="$(git tag --list "${TAG_PREFIX}*" --sort=-v:refname | head -n 1)"
+          range="${previous_tag:+${previous_tag}..HEAD}"
+          notes="$(npx --yes git-cliff@2.14.2 --config analytics-reporting-mcp/cliff.toml \
+            ${range:+"$range"} --tag "${TAG_PREFIX}${VERSION}" --strip all)"
+          if [[ -z "$notes" ]]; then
+            notes="No changes to the server since ${previous_tag}."
+          fi
+          delimiter="notes-$(openssl rand -hex 16)"
+          {
+            echo "notes<<${delimiter}"
+            echo "$notes"
+            echo "${delimiter}"
+          } >> "$GITHUB_OUTPUT"
+
+  tag:
+    name: Create tag
+    needs: version
+    if: needs.version.outputs.version != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Create the tag, or fail if it exists
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ env.TAG_PREFIX }}${{ needs.version.outputs.version }}
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/git/refs" \
+            -f ref="refs/tags/${TAG}" -f sha="$GITHUB_SHA" > /dev/null
+
+  image:
+    name: Publish image
+    needs: [version, tag]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push
+        uses: docker/build-push-action@v7
+        with:
+          context: analytics-reporting-mcp
+          platforms: linux/amd64,linux/arm64
+          push: true
+          build-args: VERSION=${{ needs.version.outputs.version }}
+          tags: ${{ env.IMAGE }}:${{ needs.version.outputs.version }}
+          cache-from: type=gha,scope=analytics-reporting-mcp
+          cache-to: type=gha,mode=max,scope=analytics-reporting-mcp
+
+  chart:
+    name: Publish chart
+    needs: [version, image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      packages: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.19.0
+      - name: Package
+        run: |
+          helm package analytics-reporting-mcp/helm/analytics-reporting-mcp \
+            --version "$VERSION" \
+            --app-version "$VERSION" \
+            --destination dist
+      - name: Push
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$REGISTRY_TOKEN" | helm registry login ghcr.io \
+            --username "${{ github.actor }}" --password-stdin
+          helm push "dist/analytics-reporting-mcp-${VERSION}.tgz" "$CHART_REPOSITORY"
+
+  github-release:
+    name: GitHub release
+    needs: [version, chart]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.version.outputs.version }}
+          NOTES: ${{ needs.version.outputs.notes }}
+        run: |
+          {
+            echo "$NOTES"
+            echo
+            echo "- Image: \`${IMAGE}:${VERSION}\`"
+            echo "- Chart: \`${CHART_REPOSITORY}/analytics-reporting-mcp\` version \`${VERSION}\`"
+          } > release-notes.md
+          gh release create "${TAG_PREFIX}${VERSION}" \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --title "analytics-reporting-mcp ${VERSION}" \
+            --notes-file release-notes.md

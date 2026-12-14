@@ -1,0 +1,36 @@
+# Config file of analytics-reporting-mcp. Copy it to config.yaml (gitignored).
+# The server reads the path from CONFIG_FILE and refuses to start when the file
+# has an unknown key or a value that is not valid.
+
+# Logs go to stderr, so with the stdio transport stdout carries only MCP messages.
+logging:
+  # DEBUG | INFO | WARNING | ERROR: the lowest level that is logged.
+  level: INFO
+  # false: readable lines, for a terminal.
+  # true: one JSON object per line, with `severity`, `message` and `time`, the
+  # fields Google Cloud Logging reads. Use it when deployed.
+  json: false
+
+server:
+  # http: Streamable HTTP on <host>:<port>/mcp, with a health check on /healthz.
+  # stdio: MCP over stdin and stdout, for an MCP client that starts the server.
+  transport: http
+  host: 127.0.0.1
+  port: 3000
+  # Host headers the MCP endpoint accepts. Empty accepts any Host. Keep the
+  # local names here when the server listens on your machine, so a web page
+  # cannot reach it through DNS rebinding.
+  allowedHosts:
+    - localhost
+    - 127.0.0.1
+
+umami:
+  # The Umami API root: https://<umami-host>/api for a self-hosted Umami,
+  # https://api.umami.is/v1 for Umami Cloud. It must use https (http only for
+  # localhost) and must not hold credentials.
+  apiUrl: https://uwa.interledger.org/api
+  # login: log in with a username and password (self-hosted Umami).
+  # apiKey: send an API key (Umami Cloud).
+  auth: login
+  # How long to wait for each Umami request.
+  timeoutMs: 10000

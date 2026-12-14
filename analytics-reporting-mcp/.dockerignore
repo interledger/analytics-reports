@@ -1,0 +1,9 @@
+node_modules
+dist
+coverage
+helm
+test
+scripts
+config.yaml
+secrets.yaml
+*.md
