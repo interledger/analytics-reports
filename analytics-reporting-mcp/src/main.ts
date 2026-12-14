@@ -1,7 +1,6 @@
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { checkSitesHaveContext, loadContextCatalog } from './context/catalog.js';
 import { createLogger, type Logger } from './logger.js';
-import { todayUtc } from './report/windows.js';
 import { createServerFactory } from './server.js';
 import { loadSettings, type Settings } from './settings.js';
 import { startHttpServer } from './transports/http.js';
@@ -33,7 +32,7 @@ async function main(): Promise<void> {
     reportData: {
       sites: settings.sites,
       fetchStats: (websiteId, range) => fetchWebsiteStats(settings.umami, websiteId, range),
-      today: () => todayUtc(),
+      now: () => new Date(),
     },
     logger,
   });

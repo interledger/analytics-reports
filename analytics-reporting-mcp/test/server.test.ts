@@ -10,6 +10,7 @@ import {
   contextSource,
   memoryDestination,
   NEWSLETTER,
+  NOW,
   reportDataSource,
   WEBSITE_ID,
 } from './helpers.js';
@@ -159,6 +160,7 @@ describe('MCP server', () => {
     expect(result.structuredContent).toMatchObject({
       site: 'example-org',
       websiteId: WEBSITE_ID,
+      collectedAt: NOW,
       period: { from: '2026-11-30', to: '2026-12-13' },
       baselines: {
         threeMonths: { from: '2026-09-07', to: '2026-11-29', blockCount: 6 },

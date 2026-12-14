@@ -92,11 +92,11 @@ export const WINDOW_STATS: WebsiteStats = {
   totaltimeSeconds: 150_000,
 };
 
-// The report data of a server whose today is TODAY.
-export const TODAY = '2026-12-14';
+// The report data of a server whose clock reads NOW, on 2026-12-14 in UTC.
+export const NOW = '2026-12-14T06:30:00.000Z';
 
 export function reportDataSource(
   fetchStats: WebsiteStatsFetcher = () => Promise.resolve(WINDOW_STATS),
 ): ReportDataSource {
-  return { sites: SITES, fetchStats, today: () => TODAY };
+  return { sites: SITES, fetchStats, now: () => new Date(NOW) };
 }

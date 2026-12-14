@@ -2,7 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import type { Logger } from '../logger.js';
 import { collectReportData, reportDataSchema } from '../report/reportData.js';
-import { addDays } from '../report/windows.js';
+import { addDays, todayUtc } from '../report/windows.js';
 import type { SiteSettings, SitesSettings } from '../settings.js';
 import { UmamiRequestError, type WebsiteStatsFetcher } from '../umami/stats.js';
 import { withCallLog } from './callLog.js';
@@ -13,8 +13,8 @@ export const GET_REPORT_DATA_TOOL = 'getReportData';
 export interface ReportDataSource {
   sites: SitesSettings;
   fetchStats: WebsiteStatsFetcher;
-  /** Today's date, YYYY-MM-DD, in UTC. */
-  today: () => string;
+  /** The current time. A call reads it once: for today's date and for collectedAt. */
+  now: () => Date;
 }
 
 const inputSchema = z.object({
@@ -51,7 +51,8 @@ export function registerGetReportData(
         const known = Object.keys(source.sites).join(', ');
         return errorResult(`Unknown site ${site}. The configured sites are: ${known}.`);
       }
-      const today = source.today();
+      const now = source.now();
+      const today = todayUtc(now);
       const lastDay = to ?? addDays(today, -1);
       if (lastDay >= today) {
         return errorResult(
@@ -59,7 +60,8 @@ export function registerGetReportData(
         );
       }
       try {
-        const data = await collectReportData({ site, ...siteSettings }, lastDay, source.fetchStats);
+        const reportSite = { site, ...siteSettings };
+        const data = await collectReportData(reportSite, lastDay, source.fetchStats, now);
         return structuredResult(data);
       } catch (error) {
         if (error instanceof UmamiRequestError) {

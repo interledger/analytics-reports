@@ -23,6 +23,12 @@ const baselineSchema = dateWindowSchema.extend({
 export const reportDataSchema = z.object({
   site: z.string(),
   websiteId: z.string().describe('The website ID in Umami.'),
+  collectedAt: z
+    .string()
+    .describe(
+      'When the figures were requested from Umami, ISO 8601 in UTC. Umami can still revise ' +
+        'a past period slightly, so check and render the report from this response, not a new one.',
+    ),
   period: dateWindowSchema.describe('The 14 days the report covers.'),
   baselines: z.object({ threeMonths: baselineSchema, sixMonths: baselineSchema }),
   notes: z.array(z.string()).describe('How to read the figures.'),
@@ -40,11 +46,13 @@ export interface ReportSite {
 }
 
 // Fetches every window at once. One failed request fails the whole report:
-// a report is never built from part of its data.
+// a report is never built from part of its data. `collectedAt` is the time
+// the requests start.
 export async function collectReportData(
   reportSite: ReportSite,
   to: string,
   fetchStats: WebsiteStatsFetcher,
+  collectedAt: Date,
 ): Promise<ReportData> {
   const { period, blocks } = reportWindows(to);
   const statsOf = (window: DateWindow) => fetchStats(reportSite.websiteId, windowTimeRange(window));
@@ -56,6 +64,7 @@ export async function collectReportData(
   return {
     site: reportSite.site,
     websiteId: reportSite.websiteId,
+    collectedAt: collectedAt.toISOString(),
     period,
     baselines: {
       threeMonths: baselineOf(baselines.threeMonths),

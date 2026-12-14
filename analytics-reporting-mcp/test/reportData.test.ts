@@ -10,6 +10,7 @@ import { WEBSITE_ID, WINDOW_STATS } from './helpers.js';
 
 const SITE = { site: 'example-org', websiteId: WEBSITE_ID, lowVolumeThreshold: 100 };
 const PERIOD_START = Date.UTC(2026, 10, 30);
+const COLLECTED_AT = new Date('2026-12-14T06:30:00Z');
 const PERIOD_STATS: WebsiteStats = {
   pageviews: 20_957,
   visitors: 7_964,
@@ -33,7 +34,7 @@ describe('collectReportData', () => {
   it('asks for the period and the 12 blocks before it, for the site', async () => {
     const fetcher = recordingFetcher();
 
-    await collectReportData(SITE, '2026-12-13', fetcher);
+    await collectReportData(SITE, '2026-12-13', fetcher, COLLECTED_AT);
 
     expect(fetcher.requests).toHaveLength(13);
     expect(fetcher.requests.map(([websiteId]) => websiteId)).toEqual(Array(13).fill(WEBSITE_ID));
@@ -46,11 +47,12 @@ describe('collectReportData', () => {
   });
 
   it('describes the period and its baselines', async () => {
-    const data = await collectReportData(SITE, '2026-12-13', recordingFetcher());
+    const data = await collectReportData(SITE, '2026-12-13', recordingFetcher(), COLLECTED_AT);
 
     expect(data).toMatchObject({
       site: 'example-org',
       websiteId: WEBSITE_ID,
+      collectedAt: '2026-12-14T06:30:00.000Z',
       period: { from: '2026-11-30', to: '2026-12-13' },
       baselines: {
         threeMonths: { from: '2026-09-07', to: '2026-11-29', blockCount: 6 },
@@ -61,7 +63,7 @@ describe('collectReportData', () => {
   });
 
   it('puts the period figures and the blocks in the traffic section', async () => {
-    const data = await collectReportData(SITE, '2026-12-13', recordingFetcher());
+    const data = await collectReportData(SITE, '2026-12-13', recordingFetcher(), COLLECTED_AT);
 
     expect(data.traffic.period).toMatchObject(PERIOD_STATS);
     expect(data.traffic.threeMonths).toMatchObject(WINDOW_STATS);
@@ -77,6 +79,7 @@ describe('collectReportData', () => {
       { ...SITE, lowVolumeThreshold: 1_000_000 },
       '2026-12-13',
       recordingFetcher(),
+      COLLECTED_AT,
     );
 
     expect(data.traffic.changes.visitors.threeMonths).toEqual({
@@ -92,6 +95,8 @@ describe('collectReportData', () => {
         ? Promise.reject(failure)
         : Promise.resolve(WINDOW_STATS);
 
-    await expect(collectReportData(SITE, '2026-12-13', fetcher)).rejects.toBe(failure);
+    await expect(collectReportData(SITE, '2026-12-13', fetcher, COLLECTED_AT)).rejects.toBe(
+      failure,
+    );
   });
 });

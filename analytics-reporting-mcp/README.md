@@ -24,6 +24,7 @@ Every tool only reads. `getReportData` makes 13 requests to `GET /websites/:webs
 | Path | Meaning |
 | --- | --- |
 | `site`, `websiteId` | The site and its website ID in Umami |
+| `collectedAt` | When the figures were requested from Umami, ISO 8601 in UTC. Umami can still revise a past period slightly, so the figure check and the template use this response, never a new fetch |
 | `period.from`, `period.to` | The 14 days of the report |
 | `baselines.threeMonths`, `baselines.sixMonths` | `from`, `to` and `blockCount` of each baseline |
 | `notes` | How to read the figures (visitor estimates, monthly visitor ID) |
