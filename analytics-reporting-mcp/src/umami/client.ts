@@ -5,7 +5,9 @@ export type Fetch = typeof fetch;
 
 export type QueryParameters = Readonly<Record<string, string>>;
 
-const FETCH_FAILED = 'fetch failed';
+// How Node's fetch reports a lost connection: before the answer's headers
+// arrive ('fetch failed'), or while its body is read ('terminated').
+const NETWORK_FAILURE_MESSAGES: ReadonlySet<string> = new Set(['fetch failed', 'terminated']);
 const FIRST_SERVER_ERROR_STATUS = 500;
 export const RETRY_DELAY_MS = 1_000;
 
@@ -120,7 +122,9 @@ function isTimeout(error: unknown): boolean {
 
 function isNetworkFailure(error: unknown): error is TypeError & { cause: Error } {
   return (
-    error instanceof TypeError && error.message === FETCH_FAILED && error.cause instanceof Error
+    error instanceof TypeError &&
+    NETWORK_FAILURE_MESSAGES.has(error.message) &&
+    error.cause instanceof Error
   );
 }
 
@@ -147,7 +151,7 @@ function httpErrorMessage(error: UmamiHttpError): string {
 // header, and with it a credential.
 function describeNetworkFailure(error: unknown): string {
   if (isNetworkFailure(error)) {
-    return `${FETCH_FAILED} (${error.cause.message})`;
+    return `${error.message} (${error.cause.message})`;
   }
   return 'the request failed';
 }

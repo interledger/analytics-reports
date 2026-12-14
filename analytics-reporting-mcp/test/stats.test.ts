@@ -23,6 +23,17 @@ function jsonResponse(status: number, body: unknown): Response {
   });
 }
 
+// Headers arrived, then the connection closed: Node's fetch rejects the body
+// read with TypeError('terminated').
+function responseClosedWhileRead(): Response {
+  const body = new ReadableStream({
+    start(controller) {
+      controller.error(new TypeError('terminated', { cause: new Error('other side closed') }));
+    },
+  });
+  return new Response(body, { status: 200, headers: { 'content-type': 'application/json' } });
+}
+
 async function failureOf(fetchMock: Fetch): Promise<UmamiRequestError> {
   try {
     await fetchWebsiteStats(umamiSettings, WEBSITE_ID, RANGE, fetchMock);
@@ -130,6 +141,30 @@ describe('fetchWebsiteStats', () => {
       );
 
       expect(stats.visits).toBe(11_703);
+    });
+
+    it('retries once when the connection closes while the answer is read', async () => {
+      const fetchMock = vi
+        .fn<Fetch>()
+        .mockResolvedValueOnce(responseClosedWhileRead())
+        .mockResolvedValueOnce(jsonResponse(200, STATS_ANSWER));
+
+      const stats = await afterRetryDelay(
+        fetchWebsiteStats(umamiSettings, WEBSITE_ID, RANGE, fetchMock),
+      );
+
+      expect(stats.visits).toBe(11_703);
+    });
+
+    it('fails when the connection closes while the answer is read twice', async () => {
+      const fetchMock = vi
+        .fn<Fetch>()
+        .mockImplementation(() => Promise.resolve(responseClosedWhileRead()));
+
+      const error = await afterRetryDelay(failureOf(fetchMock));
+
+      expect(error.message).toBe('Umami cannot be reached: terminated (other side closed).');
+      expect(fetchMock).toHaveBeenCalledTimes(2);
     });
 
     it('fails when Umami answers with a server error twice', async () => {
