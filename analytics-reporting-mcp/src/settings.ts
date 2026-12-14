@@ -2,8 +2,7 @@ import { readFileSync } from 'node:fs';
 import { parseDocument } from 'yaml';
 import { z } from 'zod';
 
-export const LOG_LEVELS = ['debug', 'info', 'warn', 'error'] as const;
-export type LogLevel = (typeof LOG_LEVELS)[number];
+const LOG_LEVELS = ['DEBUG', 'INFO', 'WARNING', 'ERROR'] as const;
 
 const DEFAULT_CONFIG_FILE = 'config.yaml';
 const DEFAULT_SECRETS_FILE = 'secrets.yaml';
@@ -41,9 +40,16 @@ const umamiApiUrlSchema = z
     return username === '' && password === '';
   }, 'must not contain credentials: put them in the secrets file');
 
+const loggingSchema = z
+  .object({
+    level: z.enum(LOG_LEVELS).default('INFO'),
+    json: z.boolean().default(false),
+  })
+  .strict();
+
 const configFileSchema = z
   .object({
-    logLevel: z.enum(LOG_LEVELS).default('info'),
+    logging: loggingSchema.prefault({}),
     server: serverSchema.prefault({}),
     umami: z
       .object({
@@ -72,6 +78,8 @@ const apiKeySecretsSchema = z.object({
 
 type ConfigFile = z.infer<typeof configFileSchema>;
 
+export type LoggingSettings = ConfigFile['logging'];
+
 export type ServerSettings = ConfigFile['server'];
 
 export type UmamiCredentials =
@@ -84,7 +92,7 @@ export interface UmamiSettings {
 }
 
 export interface Settings {
-  logLevel: LogLevel;
+  logging: LoggingSettings;
   server: ServerSettings;
   umami: UmamiSettings;
 }
@@ -98,7 +106,7 @@ export function loadSettings(environment: NodeJS.ProcessEnv = process.env): Sett
   const config = validate(configFileSchema, readYamlFile(CONFIG_FILE), CONFIG_FILE);
   const credentials = readCredentials(config.umami.auth, SECRETS_FILE);
   return {
-    logLevel: config.logLevel,
+    logging: config.logging,
     server: config.server,
     umami: {
       apiUrl: config.umami.apiUrl,

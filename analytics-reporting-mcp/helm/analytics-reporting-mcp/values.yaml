@@ -2,7 +2,12 @@
 # and the secrets file, when it starts and does not start if either is not
 # valid. See config.example.yaml in the server's folder for every setting.
 config:
-  logLevel: info
+  logging:
+    # DEBUG | INFO | WARNING | ERROR
+    level: INFO
+    # One JSON object per line, with `severity`, `message` and `time`, the
+    # fields Google Cloud Logging reads. false writes readable lines.
+    json: true
   server:
     # The chart runs the http transport only.
     transport: http

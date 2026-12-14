@@ -14,7 +14,9 @@ tests:
       - equal:
           path: data["config.yaml"]
           value: |
-            logLevel: info
+            logging:
+              json: true
+              level: INFO
             server:
               allowedHosts: []
               host: 0.0.0.0

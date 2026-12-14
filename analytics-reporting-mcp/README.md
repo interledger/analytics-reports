@@ -19,12 +19,19 @@ The server reads two YAML files when it starts. It refuses to start if either fi
 
 | File | Environment variable | Example | What it holds |
 | --- | --- | --- | --- |
-| Config | `CONFIG_FILE` (default `config.yaml`) | [`config.example.yaml`](config.example.yaml) | Log level, transport, listen address, Umami API URL and auth method |
+| Config | `CONFIG_FILE` (default `config.yaml`) | [`config.example.yaml`](config.example.yaml) | Logging, transport, listen address, Umami API URL and auth method |
 | Secrets | `SECRETS_FILE` (default `secrets.yaml`) | [`secrets.example.yaml`](secrets.example.yaml) | Umami username and password, or API key |
 
 These two paths are the only environment variables ([`.env.example`](.env.example)). `config.yaml`, `secrets.yaml` and `.env` are gitignored.
 
 `umami.apiUrl` must use `https`. Plain `http` is allowed only for `localhost`, `127.0.0.1` and `[::1]`, because the credentials are sent to this URL. It must not hold a username or password. If Umami answers with a redirect, set `apiUrl` to the final URL.
+
+Logging uses [pino](https://getpino.io). It writes to stderr.
+
+- **`logging.level`**: `DEBUG`, `INFO` (default), `WARNING` or `ERROR`. Entries below the level are dropped.
+- **`logging.json`**: `false` (default) writes readable lines for a terminal. `true` writes one JSON object per line, with `severity`, `message` and `time`, the fields Google Cloud Logging reads. The Helm chart sets it to `true`.
+
+Fields named `password`, `apiKey`, `token`, `authorization` or `x-umami-api-key` are logged as `[redacted]`.
 
 Umami auth methods:
 
@@ -82,7 +89,7 @@ src/
   main.ts                 # Entry point: load settings, start a transport
   settings.ts             # The only module that reads the environment and the YAML files
   server.ts               # Builds an McpServer with every tool
-  logger.ts               # JSON lines to stderr
+  logger.ts               # pino logger: readable or JSON lines, to stderr
   version.ts              # Name and version from package.json
   tools/                  # One file per MCP tool
   umami/connection.ts     # The Umami connection check

@@ -2,8 +2,14 @@
 # The server reads the path from CONFIG_FILE and refuses to start when the file
 # has an unknown key or a value that is not valid.
 
-# debug | info | warn | error. Logs go to stderr as JSON lines.
-logLevel: info
+# Logs go to stderr, so with the stdio transport stdout carries only MCP messages.
+logging:
+  # DEBUG | INFO | WARNING | ERROR: the lowest level that is logged.
+  level: INFO
+  # false: readable lines, for a terminal.
+  # true: one JSON object per line, with `severity`, `message` and `time`, the
+  # fields Google Cloud Logging reads. Use it when deployed.
+  json: false
 
 server:
   # http: Streamable HTTP on <host>:<port>/mcp, with a health check on /healthz.

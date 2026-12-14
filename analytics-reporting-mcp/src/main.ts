@@ -10,13 +10,13 @@ const SHUTDOWN_SIGNALS = ['SIGINT', 'SIGTERM'] as const;
 
 async function main(): Promise<void> {
   const settings = loadSettings();
-  const logger = createLogger(settings.logLevel);
+  const logger = createLogger(settings.logging);
   const version = readServerVersion();
   const factory = createServerFactory({
     version,
     checkUmamiConnection: () => checkUmamiConnection(settings.umami),
   });
-  logger.info('Starting', { ...version, transport: settings.server.transport });
+  logger.info({ ...version, transport: settings.server.transport }, 'Starting');
   if (settings.server.transport === 'stdio') {
     serveStdio(factory);
     return;
@@ -30,10 +30,10 @@ async function serveHttp(
   logger: Logger,
 ): Promise<void> {
   const server = await startHttpServer(settings.server, factory, logger);
-  logger.info('Listening', { url: server.url.href });
+  logger.info({ url: server.url.href }, 'Listening');
   for (const signal of SHUTDOWN_SIGNALS) {
     process.once(signal, () => {
-      logger.info('Shutting down', { signal });
+      logger.info({ signal }, 'Shutting down');
       void server.close();
     });
   }

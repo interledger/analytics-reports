@@ -23,13 +23,13 @@ export async function startHttpServer(
 ): Promise<RunningHttpServer> {
   const mcpHandler = createMcpHandler(factory, {
     onerror: (error) => {
-      logger.warn('MCP request failed', { error: error.message });
+      logger.warning({ err: error }, 'MCP request failed');
     },
   });
   const handleRequest = routeRequests(settings, toNodeHandler(mcpHandler));
   const server = createServer((request, response) => {
     handleRequest(request, response).catch((error: unknown) => {
-      logger.error('HTTP request failed', { error: String(error) });
+      logger.error({ err: error }, 'HTTP request failed');
       respond(response, 500, { error: 'Internal server error' });
     });
   });

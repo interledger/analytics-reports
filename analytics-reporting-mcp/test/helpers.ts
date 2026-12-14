@@ -1,7 +1,8 @@
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Logger } from '../src/logger.js';
+import { Writable } from 'node:stream';
+import { createLogger, type Logger } from '../src/logger.js';
 import type { UmamiSettings } from '../src/settings.js';
 
 export function writeTempFile(name: string, content: string): string {
@@ -10,12 +11,22 @@ export function writeTempFile(name: string, content: string): string {
   return path;
 }
 
-export const silentLogger: Logger = {
-  debug: () => undefined,
-  info: () => undefined,
-  warn: () => undefined,
-  error: () => undefined,
-};
+// Collects every log line, as text.
+export function memoryDestination(): Writable & { lines: string[] } {
+  const lines: string[] = [];
+  const destination = new Writable({
+    write(chunk: Buffer, _encoding, done) {
+      lines.push(...chunk.toString().split('\n').filter(Boolean));
+      done();
+    },
+  });
+  return Object.assign(destination, { lines });
+}
+
+export const silentLogger: Logger = createLogger(
+  { level: 'ERROR', json: true },
+  memoryDestination(),
+);
 
 export const loginSettings: UmamiSettings = {
   apiUrl: 'https://umami.example.com/api',

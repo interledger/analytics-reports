@@ -23,7 +23,7 @@ function environment(config: string, secrets: string): NodeJS.ProcessEnv {
 describe('loadSettings', () => {
   it('applies the defaults to a minimal config', () => {
     expect(loadSettings(environment(LOGIN_CONFIG, LOGIN_SECRETS))).toEqual({
-      logLevel: 'info',
+      logging: { level: 'INFO', json: false },
       server: { transport: 'http', host: '127.0.0.1', port: 3000, allowedHosts: [] },
       umami: {
         apiUrl: 'https://umami.example.com/api',
@@ -35,7 +35,9 @@ describe('loadSettings', () => {
 
   it('reads every setting from the config file', () => {
     const config = `
-logLevel: debug
+logging:
+  level: DEBUG
+  json: true
 server:
   transport: stdio
   host: 0.0.0.0
@@ -47,7 +49,7 @@ umami:
   timeoutMs: 500
 `;
     const settings = loadSettings(environment(config, 'umami:\n  apiKey: not-a-real-key\n'));
-    expect(settings.logLevel).toBe('debug');
+    expect(settings.logging).toEqual({ level: 'DEBUG', json: true });
     expect(settings.server).toEqual({
       transport: 'stdio',
       host: '0.0.0.0',
@@ -59,6 +61,11 @@ umami:
       timeoutMs: 500,
       credentials: { method: 'apiKey', apiKey: 'not-a-real-key' },
     });
+  });
+
+  it('rejects a log level outside DEBUG, INFO, WARNING and ERROR', () => {
+    const config = `logging:\n  level: warn\n${LOGIN_CONFIG}`;
+    expect(() => loadSettings(environment(config, LOGIN_SECRETS))).toThrow(/logging\.level/);
   });
 
   it('fails when the config file does not exist', () => {
