@@ -18,7 +18,7 @@ function requestOf(fetchMock: ReturnType<typeof vi.fn<Fetch>>, call: number) {
 }
 
 describe('checkUmamiConnection', () => {
-  it('reads the current user with the API key header', async () => {
+  it('reads the current user with the API key as a bearer token', async () => {
     const fetchMock = vi.fn<Fetch>().mockResolvedValueOnce(jsonResponse(200, CURRENT_USER));
 
     const status = await checkUmamiConnection(umamiSettings, fetchMock);
@@ -32,7 +32,7 @@ describe('checkUmamiConnection', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const me = requestOf(fetchMock, 0);
     expect(me.url).toBe('https://umami.example.com/api/me');
-    expect(me.init.headers).toMatchObject({ 'x-umami-api-key': 'not-a-real-key' });
+    expect(me.init.headers).toMatchObject({ authorization: 'Bearer not-a-real-key' });
   });
 
   it('reports a rejected API key as reachable but not authenticated', async () => {

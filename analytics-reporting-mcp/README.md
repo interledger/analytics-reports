@@ -33,7 +33,7 @@ Logging uses [pino](https://getpino.io). It writes to stderr.
 
 Fields named `password`, `apiKey`, `token`, `authorization` or `x-umami-api-key` are logged as `[redacted]`.
 
-The server authenticates to Umami with an API key only, sent in the `x-umami-api-key` header. Use the key of a view-only Umami user.
+The server authenticates to Umami with an API key only, sent as `Authorization: Bearer <key>`. Umami ignores the `x-umami-api-key` header. Use the key of a view-only Umami user.
 
 Transports:
 

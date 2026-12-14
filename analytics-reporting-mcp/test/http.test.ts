@@ -19,6 +19,7 @@ async function start(settings: Partial<ServerSettings> = {}): Promise<RunningHtt
   const factory = createServerFactory({
     version: VERSION,
     checkUmamiConnection: () => Promise.reject(new Error('not called')),
+    logger: silentLogger,
   });
   const server = await startHttpServer({ ...LOCAL_SERVER, ...settings }, factory, silentLogger);
   servers.push(server);

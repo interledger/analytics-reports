@@ -15,6 +15,7 @@ async function main(): Promise<void> {
   const factory = createServerFactory({
     version,
     checkUmamiConnection: () => checkUmamiConnection(settings.umami),
+    logger,
   });
   logger.info({ ...version, transport: settings.server.transport }, 'Starting');
   if (settings.server.transport === 'stdio') {
