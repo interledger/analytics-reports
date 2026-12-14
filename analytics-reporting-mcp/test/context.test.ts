@@ -1,7 +1,11 @@
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { loadContextCatalog, selectReportContext } from '../src/context/catalog.js';
+import {
+  checkSitesHaveContext,
+  loadContextCatalog,
+  selectReportContext,
+} from '../src/context/catalog.js';
 import { ContextError, contextUri } from '../src/context/document.js';
 import { CONTEXT_FILES, NEWSLETTER, writeTempTree } from './helpers.js';
 
@@ -94,6 +98,27 @@ describe('loadContextCatalog', () => {
     const catalog = loadContextCatalog(REPOSITORY_CONTEXT);
     expect(catalog.sites).toContain('interledger-org');
     expect(catalog.documents.length).toBeGreaterThan(0);
+  });
+});
+
+describe('checkSitesHaveContext', () => {
+  const catalog = catalogOf(CONTEXT_FILES);
+
+  it('passes when every configured site has a context folder', () => {
+    expect(() => {
+      checkSitesHaveContext(catalog, ['example-org', 'other-org'], '/context');
+    }).not.toThrow();
+  });
+
+  it('fails and names each configured site without a context folder', () => {
+    expect(() => {
+      checkSitesHaveContext(catalog, ['example-org', 'exmaple-org', 'third-org'], '/context');
+    }).toThrow(
+      new ContextError(
+        'The context folder /context has no folder for the configured sites: exmaple-org, ' +
+          'third-org. Each key of sites in the config file needs a folder of the same name.',
+      ),
+    );
   });
 });
 

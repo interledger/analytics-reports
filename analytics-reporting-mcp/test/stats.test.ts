@@ -1,0 +1,110 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { Fetch } from '../src/umami/connection.js';
+import { fetchWebsiteStats, UmamiRequestError } from '../src/umami/stats.js';
+import { umamiSettings, WEBSITE_ID } from './helpers.js';
+
+const RANGE = { startAt: Date.UTC(2026, 10, 30), endAt: Date.UTC(2026, 11, 14) - 1 };
+
+// What Umami 3.5.1 answers, comparison included.
+const STATS_ANSWER = {
+  pageviews: 20_957,
+  visitors: 7_964,
+  visits: 11_703,
+  bounces: 9_245,
+  totaltime: 936_240,
+  comparison: { pageviews: 1, visitors: 1, visits: 1, bounces: 1, totaltime: 1 },
+};
+
+function jsonResponse(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  });
+}
+
+async function failureOf(fetchMock: Fetch): Promise<UmamiRequestError> {
+  try {
+    await fetchWebsiteStats(umamiSettings, WEBSITE_ID, RANGE, fetchMock);
+  } catch (error) {
+    if (error instanceof UmamiRequestError) {
+      return error;
+    }
+    throw error;
+  }
+  throw new Error('fetchWebsiteStats did not fail');
+}
+
+describe('fetchWebsiteStats', () => {
+  it('asks Umami for the stats of the website in the time range, with the API key', async () => {
+    const fetchMock = vi.fn<Fetch>().mockResolvedValueOnce(jsonResponse(200, STATS_ANSWER));
+
+    await fetchWebsiteStats(umamiSettings, WEBSITE_ID, RANGE, fetchMock);
+
+    const [input, init] = fetchMock.mock.calls[0] ?? [];
+    const url = input instanceof Request ? input.url : (input?.toString() ?? '');
+    expect(url).toBe(
+      `https://umami.example.com/api/websites/${WEBSITE_ID}/stats` +
+        `?startAt=${String(RANGE.startAt)}&endAt=${String(RANGE.endAt)}`,
+    );
+    expect(init?.headers).toMatchObject({ authorization: 'Bearer not-a-real-key' });
+    expect(init?.redirect).toBe('manual');
+  });
+
+  it('returns the figures of the range, without the comparison', async () => {
+    const fetchMock = vi.fn<Fetch>().mockResolvedValueOnce(jsonResponse(200, STATS_ANSWER));
+
+    const stats = await fetchWebsiteStats(umamiSettings, WEBSITE_ID, RANGE, fetchMock);
+
+    expect(stats).toEqual({
+      pageviews: 20_957,
+      visitors: 7_964,
+      visits: 11_703,
+      bounces: 9_245,
+      totaltimeSeconds: 936_240,
+    });
+  });
+
+  it('fails on an answer without stats', async () => {
+    const fetchMock = vi.fn<Fetch>().mockResolvedValueOnce(jsonResponse(200, { visitors: 'many' }));
+
+    const error = await failureOf(fetchMock);
+
+    expect(error.message).toBe(`Umami answered websites/${WEBSITE_ID}/stats without stats.`);
+  });
+
+  it('fails when Umami rejects the API key', async () => {
+    const fetchMock = vi.fn<Fetch>().mockResolvedValueOnce(jsonResponse(401, {}));
+
+    const error = await failureOf(fetchMock);
+
+    expect(error.message).toMatch(/^Umami rejected the API key \(.*answered HTTP 401\)\.$/);
+  });
+
+  it('fails when Umami answers with a server error', async () => {
+    const fetchMock = vi.fn<Fetch>().mockResolvedValueOnce(jsonResponse(500, {}));
+
+    const error = await failureOf(fetchMock);
+
+    expect(error.message).toMatch(/^Umami answered with an error \(.*HTTP 500\)\.$/);
+  });
+
+  it('fails when Umami does not answer in time', async () => {
+    const timeout = new DOMException('The operation timed out.', 'TimeoutError');
+    const fetchMock = vi.fn<Fetch>().mockRejectedValueOnce(timeout);
+
+    const error = await failureOf(fetchMock);
+
+    expect(error.message).toBe('Umami did not answer within 1000 ms.');
+  });
+
+  it('never puts the API key in the error', async () => {
+    const headerError = new TypeError(
+      'Headers.append: "not-a-real-key" is an invalid header value.',
+    );
+    const fetchMock = vi.fn<Fetch>().mockRejectedValueOnce(headerError);
+
+    const error = await failureOf(fetchMock);
+
+    expect(error.message).toBe('Umami cannot be reached: the request failed.');
+  });
+});

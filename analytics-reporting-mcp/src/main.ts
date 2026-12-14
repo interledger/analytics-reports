@@ -1,10 +1,12 @@
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
-import { loadContextCatalog } from './context/catalog.js';
+import { checkSitesHaveContext, loadContextCatalog } from './context/catalog.js';
 import { createLogger, type Logger } from './logger.js';
+import { todayUtc } from './report/windows.js';
 import { createServerFactory } from './server.js';
 import { loadSettings, type Settings } from './settings.js';
 import { startHttpServer } from './transports/http.js';
 import { checkUmamiConnection } from './umami/connection.js';
+import { fetchWebsiteStats } from './umami/stats.js';
 import { readServerVersion } from './version.js';
 
 const SHUTDOWN_SIGNALS = ['SIGINT', 'SIGTERM'] as const;
@@ -23,10 +25,16 @@ async function main(): Promise<void> {
     },
     'Context loaded',
   );
+  checkSitesHaveContext(catalog, Object.keys(settings.sites), settings.context.directory);
   const factory = createServerFactory({
     version,
     checkUmamiConnection: () => checkUmamiConnection(settings.umami),
     context: { catalog, lookbackDays: settings.context.lookbackDays },
+    reportData: {
+      sites: settings.sites,
+      fetchStats: (websiteId, range) => fetchWebsiteStats(settings.umami, websiteId, range),
+      today: () => todayUtc(),
+    },
     logger,
   });
   if (settings.server.transport === 'stdio') {

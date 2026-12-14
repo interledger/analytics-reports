@@ -1,10 +1,18 @@
 import { Client } from '@modelcontextprotocol/client';
 import { InMemoryTransport } from '@modelcontextprotocol/server';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createLogger } from '../src/logger.js';
 import { createServerFactory } from '../src/server.js';
+import type { ReportDataSource } from '../src/tools/getReportData.js';
 import type { UmamiConnectionStatus } from '../src/umami/connection.js';
-import { contextSource, memoryDestination, NEWSLETTER } from './helpers.js';
+import { UmamiRequestError, type WebsiteStatsFetcher } from '../src/umami/stats.js';
+import {
+  contextSource,
+  memoryDestination,
+  NEWSLETTER,
+  reportDataSource,
+  WEBSITE_ID,
+} from './helpers.js';
 
 const VERSION = { name: 'analytics-reporting-mcp', version: '1.2.3' };
 const CONNECTED: UmamiConnectionStatus = {
@@ -19,6 +27,7 @@ let logLines: string[] = [];
 
 async function connectedClient(
   checkUmamiConnection: () => Promise<UmamiConnectionStatus> = () => Promise.resolve(CONNECTED),
+  reportData: ReportDataSource = reportDataSource(),
 ): Promise<Client> {
   const destination = memoryDestination();
   logLines = destination.lines;
@@ -26,6 +35,7 @@ async function connectedClient(
     version: VERSION,
     checkUmamiConnection,
     context: contextSource(),
+    reportData,
     logger: createLogger({ level: 'DEBUG', json: true }, destination),
   });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
@@ -51,6 +61,7 @@ describe('MCP server', () => {
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name).sort()).toEqual([
       'getReportContext',
+      'getReportData',
       'getVersion',
       'isUmamiConnected',
     ]);
@@ -134,6 +145,105 @@ describe('MCP server', () => {
     const result = await client.callTool({
       name: 'getReportContext',
       arguments: { site: 'example-org', from: '1 December', to: '2026-12-14' },
+    });
+    expect(result.isError).toBe(true);
+  });
+
+  it('answers getReportData with the figures of the period and its baselines', async () => {
+    const client = await connectedClient();
+    const result = await client.callTool({
+      name: 'getReportData',
+      arguments: { site: 'example-org', to: '2026-12-13' },
+    });
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({
+      site: 'example-org',
+      websiteId: WEBSITE_ID,
+      period: { from: '2026-11-30', to: '2026-12-13' },
+      baselines: {
+        threeMonths: { from: '2026-09-07', to: '2026-11-29', blockCount: 6 },
+        sixMonths: { from: '2026-06-15', to: '2026-11-29', blockCount: 12 },
+      },
+      traffic: {
+        period: { visitors: 1_000, bounceRatePercent: 50, avgVisitDurationSeconds: 100 },
+        changes: { visitors: { threeMonths: { percentChange: 0, lowVolume: false } } },
+      },
+    });
+  });
+
+  it('ends the getReportData period yesterday by default', async () => {
+    const fetchStats = vi.fn<WebsiteStatsFetcher>().mockResolvedValue({
+      pageviews: 0,
+      visitors: 0,
+      visits: 0,
+      bounces: 0,
+      totaltimeSeconds: 0,
+    });
+    const client = await connectedClient(undefined, reportDataSource(fetchStats));
+    const result = await client.callTool({
+      name: 'getReportData',
+      arguments: { site: 'example-org' },
+    });
+    expect(result.structuredContent).toMatchObject({
+      period: { from: '2026-11-30', to: '2026-12-13' },
+    });
+    expect(fetchStats).toHaveBeenCalledTimes(13);
+  });
+
+  it('answers getReportData for a period that is not over yet', async () => {
+    const client = await connectedClient();
+    const result = await client.callTool({
+      name: 'getReportData',
+      arguments: { site: 'example-org', to: '2026-12-14' },
+    });
+    expect(result.isError).toBe(true);
+    expect(result.content).toEqual([
+      {
+        type: 'text',
+        text: 'The period must end before today (2026-12-14, UTC): 2026-12-14 is not over yet.',
+      },
+    ]);
+  });
+
+  it.each(['nowhere', 'constructor'])(
+    'answers getReportData for an unknown site %s with the configured sites',
+    async (site) => {
+      const client = await connectedClient();
+      const result = await client.callTool({
+        name: 'getReportData',
+        arguments: { site, to: '2026-12-13' },
+      });
+      expect(result.isError).toBe(true);
+      expect(result.content).toEqual([
+        { type: 'text', text: `Unknown site ${site}. The configured sites are: example-org.` },
+      ]);
+    },
+  );
+
+  it('answers getReportData with an error when one Umami request fails', async () => {
+    const fetchStats = vi
+      .fn<WebsiteStatsFetcher>()
+      .mockRejectedValue(new UmamiRequestError('Umami did not answer within 1000 ms.'));
+    const client = await connectedClient(undefined, reportDataSource(fetchStats));
+    const result = await client.callTool({
+      name: 'getReportData',
+      arguments: { site: 'example-org', to: '2026-12-13' },
+    });
+    expect(result.isError).toBe(true);
+    expect(result.content).toEqual([
+      {
+        type: 'text',
+        text: 'Cannot collect the report data. Umami did not answer within 1000 ms.',
+      },
+    ]);
+  });
+
+  it('fails getReportData on an error that is not an Umami request error', async () => {
+    const fetchStats = vi.fn<WebsiteStatsFetcher>().mockRejectedValue(new Error('bug'));
+    const client = await connectedClient(undefined, reportDataSource(fetchStats));
+    const result = await client.callTool({
+      name: 'getReportData',
+      arguments: { site: 'example-org', to: '2026-12-13' },
     });
     expect(result.isError).toBe(true);
   });

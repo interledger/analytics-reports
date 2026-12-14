@@ -30,6 +30,22 @@ export function loadContextCatalog(directory: string): ContextCatalog {
   return { documents, sites: [...sites].sort() };
 }
 
+// Each configured site needs a context folder of the same name, so a typo in a
+// site key cannot leave a report without its context.
+export function checkSitesHaveContext(
+  catalog: ContextCatalog,
+  sites: readonly string[],
+  directory: string,
+): void {
+  const missing = sites.filter((site) => !catalog.sites.includes(site));
+  if (missing.length > 0) {
+    throw new ContextError(
+      `The context folder ${directory} has no folder for the configured sites: ` +
+        `${missing.join(', ')}. Each key of sites in the config file needs a folder of the same name.`,
+    );
+  }
+}
+
 // The documents for one site's report: the ones that apply to every site, the
 // site's own, and of the dated ones only those sent in the period or in the
 // lookback days before it.
