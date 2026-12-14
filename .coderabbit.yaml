@@ -55,7 +55,8 @@ reviews:
       instructions: |
         Flag a `pull_request_target` trigger, a permission wider than the job needs, a
         version set by hand instead of by scripts/next-version.sh, and a change that
-        creates the git tag before the image and the chart are published.
+        publishes the image or the chart before the release tag is created. The tag is
+        created first and fails if it exists, so a version is never published twice.
     - path: 'context/**'
       instructions: |
         Flag HubSpot click-tracking URLs (insights.interledger.org/e3t/...), unsubscribe

@@ -7,6 +7,11 @@ name: analytics-reporting-mcp release
 #
 # Run the workflow by hand to release again: it releases a patch when no
 # commit since the last release would bump the version.
+#
+# The tag is created before anything is published, and creating it fails if it
+# exists. So each version is published once, from one commit. A run that fails
+# after the tag leaves that version unpublished: run the workflow by hand to
+# release the next patch.
 
 on:
   push:
@@ -42,6 +47,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       version: ${{ steps.next.outputs.version }}
+      notes: ${{ steps.notes.outputs.notes }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -62,11 +68,46 @@ jobs:
           else
             echo "Releasing ${TAG_PREFIX}${version}." >> "$GITHUB_STEP_SUMMARY"
           fi
+      - name: Write the release notes
+        id: notes
+        if: steps.next.outputs.version != ''
+        env:
+          VERSION: ${{ steps.next.outputs.version }}
+        run: |
+          previous_tag="$(git tag --list "${TAG_PREFIX}*" --sort=-v:refname | head -n 1)"
+          range="${previous_tag:+${previous_tag}..HEAD}"
+          notes="$(npx --yes git-cliff@2.14.2 --config analytics-reporting-mcp/cliff.toml \
+            ${range:+"$range"} --tag "${TAG_PREFIX}${VERSION}" --strip all)"
+          if [[ -z "$notes" ]]; then
+            notes="No changes to the server since ${previous_tag}."
+          fi
+          delimiter="notes-$(openssl rand -hex 16)"
+          {
+            echo "notes<<${delimiter}"
+            echo "$notes"
+            echo "${delimiter}"
+          } >> "$GITHUB_OUTPUT"
+
+  tag:
+    name: Create tag
+    needs: version
+    if: needs.version.outputs.version != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Create the tag, or fail if it exists
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ env.TAG_PREFIX }}${{ needs.version.outputs.version }}
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/git/refs" \
+            -f ref="refs/tags/${TAG}" -f sha="$GITHUB_SHA" > /dev/null
 
   image:
     name: Publish image
-    needs: version
-    if: needs.version.outputs.version != ''
+    needs: [version, tag]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -124,39 +165,28 @@ jobs:
             --username "${{ github.actor }}" --password-stdin
           helm push "dist/analytics-reporting-mcp-${VERSION}.tgz" "$CHART_REPOSITORY"
 
-  # The tag comes last: a run that fails before it leaves no tag, so the next
-  # run computes the same version and publishes it again.
   github-release:
-    name: Tag and GitHub release
+    name: GitHub release
     needs: [version, chart]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: write
-    env:
-      VERSION: ${{ needs.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: analytics-reporting-mcp/.nvmrc
-      - name: Write the release notes
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.version.outputs.version }}
+          NOTES: ${{ needs.version.outputs.notes }}
         run: |
           {
-            npx --yes git-cliff@2.14.2 --config analytics-reporting-mcp/cliff.toml \
-              --unreleased --tag "${TAG_PREFIX}${VERSION}" --strip all
+            echo "$NOTES"
             echo
             echo "- Image: \`${IMAGE}:${VERSION}\`"
             echo "- Chart: \`${CHART_REPOSITORY}/analytics-reporting-mcp\` version \`${VERSION}\`"
           } > release-notes.md
-      - name: Create the tag and the release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
           gh release create "${TAG_PREFIX}${VERSION}" \
-            --target "$GITHUB_SHA" \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
             --title "analytics-reporting-mcp ${VERSION}" \
             --notes-file release-notes.md

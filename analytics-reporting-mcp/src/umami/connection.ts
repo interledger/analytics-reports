@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { UmamiSettings } from '../settings.js';
+import { HEADER_TOKEN, type UmamiSettings } from '../settings.js';
 
 export const umamiConnectionStatusSchema = z.object({
   reachable: z.boolean().describe('Umami answered over HTTP.'),
@@ -15,7 +15,9 @@ export type Fetch = typeof fetch;
 const API_KEY_HEADER = 'x-umami-api-key';
 const LOGIN_PATH = 'auth/login';
 const CURRENT_USER_PATH = 'me';
-const loginResponseSchema = z.object({ token: z.string().min(1) });
+const loginResponseSchema = z.object({ token: z.string().regex(HEADER_TOKEN) });
+const currentUserResponseSchema = z.object({ user: z.object({ id: z.string().min(1) }) });
+const FETCH_FAILED = 'fetch failed';
 
 interface UmamiRequest {
   method?: 'GET' | 'POST';
@@ -30,17 +32,29 @@ class UmamiHttpError extends Error {
   ) {
     super(`${step} answered HTTP ${String(status)}`);
   }
+
+  get isRedirect(): boolean {
+    return this.status >= 300 && this.status < 400;
+  }
+
+  get isRejection(): boolean {
+    return this.status === 401 || this.status === 403;
+  }
 }
 
+// Umami answered, but not with what its API returns.
+class UnexpectedAnswerError extends Error {}
+
 // Logs in when the server is configured for login, then reads the current
-// user: only a reachable Umami that accepts the credentials answers that.
+// user: only a reachable Umami that accepts the credentials answers with one.
 export async function checkUmamiConnection(
   umami: UmamiSettings,
   fetchImpl: Fetch = fetch,
 ): Promise<UmamiConnectionStatus> {
   try {
     const headers = await authenticationHeaders(umami, fetchImpl);
-    await requestJson(umami, CURRENT_USER_PATH, { headers }, fetchImpl);
+    const currentUser = await requestJson(umami, CURRENT_USER_PATH, { headers }, fetchImpl);
+    parseAnswer(currentUserResponseSchema, currentUser, 'Umami answered /me without a user.');
     return status(umami, true, true, 'Umami is reachable and accepted the credentials.');
   } catch (error) {
     return statusFromError(umami, error);
@@ -62,7 +76,11 @@ async function authenticationHeaders(
     { method: 'POST', headers: { 'content-type': 'application/json' }, body },
     fetchImpl,
   );
-  const { token } = loginResponseSchema.parse(response);
+  const { token } = parseAnswer(
+    loginResponseSchema,
+    response,
+    'Umami answered the login without a valid token.',
+  );
   return { authorization: `Bearer ${token}` };
 }
 
@@ -75,12 +93,22 @@ async function requestJson(
   const response = await fetchImpl(endpointUrl(umami.apiUrl, path), {
     ...init,
     headers: { accept: 'application/json', ...init.headers },
+    // A redirect could carry the API key header or the login body to another origin.
+    redirect: 'manual',
     signal: AbortSignal.timeout(umami.timeoutMs),
   });
   if (!response.ok) {
     throw new UmamiHttpError(response.status, path);
   }
   return response.json();
+}
+
+function parseAnswer<T extends z.ZodType>(schema: T, answer: unknown, message: string): z.infer<T> {
+  const result = schema.safeParse(answer);
+  if (!result.success) {
+    throw new UnexpectedAnswerError(message);
+  }
+  return result.data;
 }
 
 function endpointUrl(apiUrl: string, path: string): URL {
@@ -90,14 +118,10 @@ function endpointUrl(apiUrl: string, path: string): URL {
 
 function statusFromError(umami: UmamiSettings, error: unknown): UmamiConnectionStatus {
   if (error instanceof UmamiHttpError) {
-    const rejected = error.status === 401 || error.status === 403;
-    const message = rejected
-      ? `Umami rejected the credentials (${error.message}).`
-      : `Umami answered with an error (${error.message}).`;
-    return status(umami, true, false, message);
+    return status(umami, true, false, httpErrorMessage(error));
   }
-  if (error instanceof z.ZodError) {
-    return status(umami, true, false, 'Umami answered the login without a token.');
+  if (error instanceof UnexpectedAnswerError) {
+    return status(umami, true, false, error.message);
   }
   if (error instanceof SyntaxError) {
     return status(umami, true, false, 'Umami answered with something that is not JSON.');
@@ -122,10 +146,23 @@ function status(
   return { reachable, authenticated, apiUrl: umami.apiUrl, message };
 }
 
-function describe(error: unknown): string {
-  if (!(error instanceof Error)) {
-    return String(error);
+function httpErrorMessage(error: UmamiHttpError): string {
+  if (error.isRejection) {
+    return `Umami rejected the credentials (${error.message}).`;
   }
-  const cause = error.cause instanceof Error ? ` (${error.cause.message})` : '';
-  return `${error.message}${cause}`;
+  if (error.isRedirect) {
+    return `Umami answered with a redirect (${error.message}). Set apiUrl to the final URL.`;
+  }
+  return `Umami answered with an error (${error.message}).`;
+}
+
+// Only a network failure's cause is shown. Other errors can quote a request
+// header, and with it a credential.
+function describe(error: unknown): string {
+  const isNetworkFailure =
+    error instanceof TypeError && error.message === FETCH_FAILED && error.cause instanceof Error;
+  if (isNetworkFailure) {
+    return `${FETCH_FAILED} (${(error.cause as Error).message})`;
+  }
+  return 'the request failed';
 }

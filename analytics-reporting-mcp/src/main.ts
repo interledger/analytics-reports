@@ -9,7 +9,7 @@ import { readServerVersion } from './version.js';
 const SHUTDOWN_SIGNALS = ['SIGINT', 'SIGTERM'] as const;
 
 async function main(): Promise<void> {
-  const settings = loadSettings(process.env);
+  const settings = loadSettings();
   const logger = createLogger(settings.logLevel);
   const version = readServerVersion();
   const factory = createServerFactory({

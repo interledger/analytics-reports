@@ -9,6 +9,8 @@ function jsonResponse(status: number, body: unknown): Response {
   });
 }
 
+const CURRENT_USER = { user: { id: 'user-1', username: 'reporter' } };
+
 function requestOf(fetchMock: ReturnType<typeof vi.fn<Fetch>>, call: number) {
   const [input, init] = fetchMock.mock.calls[call] ?? [];
   const url = input instanceof Request ? input.url : (input?.toString() ?? '');
@@ -20,7 +22,7 @@ describe('checkUmamiConnection', () => {
     const fetchMock = vi
       .fn<Fetch>()
       .mockResolvedValueOnce(jsonResponse(200, { token: 'session-token' }))
-      .mockResolvedValueOnce(jsonResponse(200, { id: 'user-1' }));
+      .mockResolvedValueOnce(jsonResponse(200, CURRENT_USER));
 
     const status = await checkUmamiConnection(loginSettings, fetchMock);
 
@@ -43,7 +45,7 @@ describe('checkUmamiConnection', () => {
   });
 
   it('sends the API key header and does not log in', async () => {
-    const fetchMock = vi.fn<Fetch>().mockResolvedValueOnce(jsonResponse(200, { id: 'user-1' }));
+    const fetchMock = vi.fn<Fetch>().mockResolvedValueOnce(jsonResponse(200, CURRENT_USER));
 
     const status = await checkUmamiConnection(apiKeySettings, fetchMock);
 
@@ -78,7 +80,31 @@ describe('checkUmamiConnection', () => {
     const status = await checkUmamiConnection(loginSettings, fetchMock);
 
     expect(status).toMatchObject({ reachable: true, authenticated: false });
-    expect(status.message).toMatch(/without a token/);
+    expect(status.message).toMatch(/without a valid token/);
+  });
+
+  it('reports a current-user answer without a user, so unrelated JSON does not pass', async () => {
+    const fetchMock = vi.fn<Fetch>().mockResolvedValueOnce(jsonResponse(200, { status: 'ok' }));
+
+    const status = await checkUmamiConnection(apiKeySettings, fetchMock);
+
+    expect(status).toMatchObject({ reachable: true, authenticated: false });
+    expect(status.message).toBe('Umami answered /me without a user.');
+  });
+
+  it('does not follow a redirect, so credentials stay on the configured origin', async () => {
+    const redirect = new Response(null, {
+      status: 307,
+      headers: { location: 'https://elsewhere.example.com/api/me' },
+    });
+    const fetchMock = vi.fn<Fetch>().mockResolvedValueOnce(redirect);
+
+    const status = await checkUmamiConnection(apiKeySettings, fetchMock);
+
+    expect(requestOf(fetchMock, 0).init.redirect).toBe('manual');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(status).toMatchObject({ reachable: true, authenticated: false });
+    expect(status.message).toMatch(/redirect \(me answered HTTP 307\)/);
   });
 
   it('reports an answer that is not JSON', async () => {
@@ -112,6 +138,18 @@ describe('checkUmamiConnection', () => {
 
     expect(status).toMatchObject({ reachable: false, authenticated: false });
     expect(status.message).toBe('Umami did not answer within 1000 ms.');
+  });
+
+  it('does not quote an error that is not a network failure', async () => {
+    const headerError = new TypeError(
+      'Headers.append: "not-a-real-key" is an invalid header value.',
+    );
+    const fetchMock = vi.fn<Fetch>().mockRejectedValueOnce(headerError);
+
+    const status = await checkUmamiConnection(apiKeySettings, fetchMock);
+
+    expect(status.message).toBe('Umami cannot be reached: the request failed.');
+    expect(JSON.stringify(status)).not.toContain('not-a-real-key');
   });
 
   it('never puts a credential in the result', async () => {

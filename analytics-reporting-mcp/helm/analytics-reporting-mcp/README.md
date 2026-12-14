@@ -15,7 +15,7 @@ The chart version and the image version are always the same. With no image tag s
 | `secretsExternal` | Name of an existing Secret with a `secrets.yaml` key, used instead of `secret`. |
 | `app` | The component values of the [`common`](https://github.com/interledger/charts) library chart: replicas, image, resources, probes, extra env, volumes, scheduling. |
 
-A change to `config` or `secret` rolls the pods.
+A change to `config` or `secret` rolls the pods. A change to the Secret named in `secretsExternal` does not: the chart does not own it. Restart the pods after you change it (`kubectl rollout restart deployment/<name>`), and before you revoke the old credentials. A Helm rollback does not restore it.
 
 ## Test
 

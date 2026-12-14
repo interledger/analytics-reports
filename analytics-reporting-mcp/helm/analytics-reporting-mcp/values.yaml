@@ -13,7 +13,7 @@ config:
     allowedHosts: []
   umami:
     # The Umami API root: https://<umami-host>/api for a self-hosted Umami,
-    # https://api.umami.is/v1 for Umami Cloud.
+    # https://api.umami.is/v1 for Umami Cloud. It must use https.
     apiUrl: ""
     # login: username and password (self-hosted). apiKey: API key (Umami Cloud).
     auth: login

@@ -11,7 +11,7 @@ An MCP server that will pull predefined datasets from the Umami API, so reports 
 | `isUmamiConnected` | Checks that the Umami API can be reached and accepts the configured credentials. Returns `reachable`, `authenticated`, `apiUrl` and a one-line `message`. A failed check is a normal result, not an error. |
 | `getVersion` | Returns the server's `name` and `version`. A released image reports its release version. A local build reports `0.0.0-dev`. |
 
-Both tools only read. `isUmamiConnected` logs in (with `auth: login`), then reads the current user (`GET /me`). Only a reachable Umami that accepts the credentials answers that.
+Both tools only read. `isUmamiConnected` logs in (with `auth: login`), then reads the current user (`GET /me`). Only a reachable Umami that accepts the credentials answers with a user. The check does not follow redirects, so the credentials go only to the configured URL.
 
 ## Configuration
 
@@ -23,6 +23,8 @@ The server reads two YAML files when it starts. It refuses to start if either fi
 | Secrets | `SECRETS_FILE` (default `secrets.yaml`) | [`secrets.example.yaml`](secrets.example.yaml) | Umami username and password, or API key |
 
 These two paths are the only environment variables ([`.env.example`](.env.example)). `config.yaml`, `secrets.yaml` and `.env` are gitignored.
+
+`umami.apiUrl` must use `https`. Plain `http` is allowed only for `localhost`, `127.0.0.1` and `[::1]`, because the credentials are sent to this URL. It must not hold a username or password. If Umami answers with a redirect, set `apiUrl` to the final URL.
 
 Umami auth methods:
 
@@ -54,7 +56,8 @@ Add it to Claude Code:
 # HTTP, while the server runs:
 claude mcp add --transport http analytics-reporting http://127.0.0.1:3000/mcp
 
-# stdio, with `transport: stdio` in a config file:
+# stdio, with `transport: stdio` in a config file. Build first: it runs dist/main.js.
+npm run build
 claude mcp add analytics-reporting \
   --env CONFIG_FILE="$PWD/config.stdio.yaml" --env SECRETS_FILE="$PWD/secrets.yaml" \
   -- node "$PWD/dist/main.js"
@@ -121,9 +124,9 @@ The [release workflow](../.github/workflows/analytics-reporting-mcp-release.yml)
 
 The first release is `0.1.0`. Commits to other folders of the repository do not count.
 
-**Release again:** run the workflow by hand (Actions → *analytics-reporting-mcp release* → *Run workflow*, on `main`). It releases a patch, or the bump the commits ask for if that is larger. Use it to publish again after a failed run, or to pick up a new base image.
+**Release again:** run the workflow by hand (Actions → *analytics-reporting-mcp release* → *Run workflow*, on `main`). It releases a patch, or the bump the commits ask for if that is larger. Use it after a failed run, or to pick up a new base image.
 
-The tag is created last. A run that fails before it leaves no tag, so the next run computes the same version and publishes it again.
+The tag is created first, before anything is published, and creating it fails if the tag exists. So a version is published only once, from one commit, and never overwritten. A run that fails after the tag leaves that version unpublished; release again by hand to publish the next patch.
 
 To see the next version locally: `scripts/next-version.sh auto` (or `patch`). It needs the tags (`git fetch --tags`).
 

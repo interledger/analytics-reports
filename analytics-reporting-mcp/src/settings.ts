@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { parse } from 'yaml';
+import { parseDocument } from 'yaml';
 import { z } from 'zod';
 
 export const LOG_LEVELS = ['debug', 'info', 'warn', 'error'] as const;
@@ -9,6 +9,11 @@ const DEFAULT_CONFIG_FILE = 'config.yaml';
 const DEFAULT_SECRETS_FILE = 'secrets.yaml';
 const DEFAULT_PORT = 3000;
 const DEFAULT_UMAMI_TIMEOUT_MS = 10_000;
+// The largest delay Node timers accept; a larger value fires after about 1 ms.
+const MAX_TIMEOUT_MS = 2_147_483_647;
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+// Printable ASCII without spaces: a value that is valid in an HTTP header.
+export const HEADER_TOKEN = /^[\x21-\x7e]+$/;
 
 const environmentSchema = z.object({
   CONFIG_FILE: z.string().min(1).default(DEFAULT_CONFIG_FILE),
@@ -24,15 +29,32 @@ const serverSchema = z
   })
   .strict();
 
+// Credentials go to this URL, so it must be https, except on this machine.
+const umamiApiUrlSchema = z
+  .url({ protocol: /^https?$/ })
+  .refine((value) => {
+    const { protocol, hostname } = new URL(value);
+    return protocol === 'https:' || LOOPBACK_HOSTS.has(hostname);
+  }, 'must use https (http is allowed only for localhost)')
+  .refine((value) => {
+    const { username, password } = new URL(value);
+    return username === '' && password === '';
+  }, 'must not contain credentials: put them in the secrets file');
+
 const configFileSchema = z
   .object({
     logLevel: z.enum(LOG_LEVELS).default('info'),
     server: serverSchema.prefault({}),
     umami: z
       .object({
-        apiUrl: z.url({ protocol: /^https?$/ }),
+        apiUrl: umamiApiUrlSchema,
         auth: z.enum(['login', 'apiKey']),
-        timeoutMs: z.number().int().positive().default(DEFAULT_UMAMI_TIMEOUT_MS),
+        timeoutMs: z
+          .number()
+          .int()
+          .positive()
+          .max(MAX_TIMEOUT_MS)
+          .default(DEFAULT_UMAMI_TIMEOUT_MS),
       })
       .strict(),
   })
@@ -43,7 +65,9 @@ const loginSecretsSchema = z.object({
 });
 
 const apiKeySecretsSchema = z.object({
-  umami: z.object({ apiKey: z.string().min(1) }),
+  umami: z.object({
+    apiKey: z.string().regex(HEADER_TOKEN, 'must be printable ASCII without spaces'),
+  }),
 });
 
 type ConfigFile = z.infer<typeof configFileSchema>;
@@ -69,7 +93,7 @@ export class SettingsError extends Error {
   override name = 'SettingsError';
 }
 
-export function loadSettings(environment: NodeJS.ProcessEnv): Settings {
+export function loadSettings(environment: NodeJS.ProcessEnv = process.env): Settings {
   const { CONFIG_FILE, SECRETS_FILE } = validate(environmentSchema, environment, 'environment');
   const config = validate(configFileSchema, readYamlFile(CONFIG_FILE), CONFIG_FILE);
   const credentials = readCredentials(config.umami.auth, SECRETS_FILE);
@@ -104,11 +128,22 @@ function readYamlFile(path: string): unknown {
   } catch (error) {
     throw new SettingsError(`Cannot read ${path}: ${errorMessage(error)}`);
   }
-  try {
-    return parse(text) as unknown;
-  } catch (error) {
-    throw new SettingsError(`${path} is not valid YAML: ${errorMessage(error)}`);
+  return parseYaml(text, path);
+}
+
+// The parser's messages quote the failing line, which can hold a secret, so
+// the error names only the position.
+function parseYaml(text: string, path: string): unknown {
+  const document = parseDocument(text, { prettyErrors: true });
+  const [firstError] = document.errors;
+  if (firstError) {
+    const position = firstError.linePos?.[0];
+    const where = position
+      ? ` at line ${String(position.line)}, column ${String(position.col)}`
+      : '';
+    throw new SettingsError(`${path} is not valid YAML${where}`);
   }
+  return document.toJS() as unknown;
 }
 
 // Reports where each problem is, never the value, so a secret cannot leak into the logs.

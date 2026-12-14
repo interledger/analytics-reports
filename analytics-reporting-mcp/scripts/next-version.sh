@@ -29,8 +29,10 @@ if [[ -z "$latest_tag" ]]; then
 fi
 current="${latest_tag#"$TAG_PREFIX"}"
 
+# The explicit range starts at the latest tag even when that tag is on a commit
+# outside the folder (a manual patch release), which git-cliff would skip.
 bumped="$(npx --yes "git-cliff@${GIT_CLIFF_VERSION}" \
-  --config analytics-reporting-mcp/cliff.toml --bumped-version 2>/dev/null)"
+  --config analytics-reporting-mcp/cliff.toml --bumped-version "${latest_tag}..HEAD" 2>/dev/null)"
 bumped="${bumped#"$TAG_PREFIX"}"
 
 if [[ "$bumped" != "$current" ]]; then

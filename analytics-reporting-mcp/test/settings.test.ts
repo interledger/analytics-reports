@@ -75,6 +75,54 @@ umami:
     expect(() => loadSettings(environment(config, LOGIN_SECRETS))).toThrow(/timeout/);
   });
 
+  it('rejects an apiUrl with http on a remote host, where credentials would travel in clear', () => {
+    const config = LOGIN_CONFIG.replace('https://', 'http://');
+    expect(() => loadSettings(environment(config, LOGIN_SECRETS))).toThrow(/must use https/);
+  });
+
+  it.each(['http://localhost:3000/api', 'http://127.0.0.1/api', 'http://[::1]:3000/api'])(
+    'accepts http on this machine: %s',
+    (apiUrl) => {
+      const config = LOGIN_CONFIG.replace('https://umami.example.com/api', apiUrl);
+      expect(loadSettings(environment(config, LOGIN_SECRETS)).umami.apiUrl).toBe(apiUrl);
+    },
+  );
+
+  it('rejects an apiUrl with credentials in it, without printing them', () => {
+    const config = LOGIN_CONFIG.replace('https://', 'https://reporter:url-secret@');
+    expect(() => loadSettings(environment(config, LOGIN_SECRETS))).toThrow(
+      /must not contain credentials/,
+    );
+    expect(() => loadSettings(environment(config, LOGIN_SECRETS))).not.toThrow(/url-secret/);
+  });
+
+  it('accepts the largest timeout Node timers support and rejects one more', () => {
+    const withTimeout = (timeoutMs: number) => `${LOGIN_CONFIG}  timeoutMs: ${String(timeoutMs)}\n`;
+    const largest = loadSettings(environment(withTimeout(2_147_483_647), LOGIN_SECRETS));
+    expect(largest.umami.timeoutMs).toBe(2_147_483_647);
+    expect(() => loadSettings(environment(withTimeout(2_147_483_648), LOGIN_SECRETS))).toThrow(
+      /timeoutMs/,
+    );
+  });
+
+  it('rejects an API key that is not a valid header value', () => {
+    const config = LOGIN_CONFIG.replace('auth: login', 'auth: apiKey');
+    const secrets = 'umami:\n  apiKey: "line\\nbreak"\n';
+    expect(() => loadSettings(environment(config, secrets))).toThrow(/umami\.apiKey/);
+  });
+
+  it('names the position of a YAML error without quoting the line', () => {
+    const secrets = 'umami:\n  username: reporter\n  password: [yaml-secret\n';
+    let message = '';
+    try {
+      loadSettings(environment(LOGIN_CONFIG, secrets));
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).toMatch(/secrets\.yaml is not valid YAML at line \d+, column \d+$/);
+    expect(message).not.toContain('yaml-secret');
+  });
+
   it('rejects an apiUrl that is not http or https', () => {
     const config = LOGIN_CONFIG.replace('https://umami.example.com/api', 'ftp://umami.example.com');
     expect(() => loadSettings(environment(config, LOGIN_SECRETS))).toThrow(SettingsError);
