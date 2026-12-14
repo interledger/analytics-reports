@@ -31,7 +31,7 @@ prompts/         # AI prompts and report templates
 context/
   umami.md                       # General: Umami metrics and analysis rules (planned)
   interledger-org/
-    umami-event-schema.md        # Site-specific: event labels, properties, path grouping
+    intorg-analytics-guide.md        # Site-specific: event labels, properties, path grouping
   ilf-newsletter/                # One YYYY-MM.md per issue
 docs/            # Team playbook, report questions, cost tracking
 ```
@@ -40,7 +40,7 @@ Keep general Umami knowledge and site-specific knowledge apart. A new site gets 
 
 ## Context files
 
-- **Event schema:** read `context/interledger-org/umami-event-schema.md` before touching anything that depends on event names or paths. Note that `nav` and `link` carry destinations but have no `button_` prefix.
+- **Event schema:** read `context/interledger-org/intorg-analytics-guide.md` before touching anything that depends on event names or paths. Note that `nav` and `link` carry destinations but have no `button_` prefix.
 - **Newsletter issues:** markdown with front matter for `sent_at` (UTC), `utm` tags and a key-dates table, followed by the issue text. Remove personal greetings.
   - Never commit HubSpot click-tracking URLs (`insights.interledger.org/e3t/...`) or unsubscribe links. They're tied to a recipient's contact record. Use real destination URLs from HubSpot's click report, or leave the CTA as plain text.
   - HubSpot tags newsletter links with `utm_source=hs_email`.

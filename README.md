@@ -55,7 +55,7 @@ The `context/` folder holds background the AI needs to read the data correctly. 
 
 ### Umami event schema
 
-[`context/interledger-org/umami-event-schema.md`](context/interledger-org/umami-event-schema.md) describes how interledger.org tracks clicks and other interactions in Umami. It covers:
+[`context/interledger-org/intorg-analytics-guide.md`](context/interledger-org/intorg-analytics-guide.md) describes how interledger.org tracks clicks and other interactions in Umami. It covers:
 
 - **Event names:** the small set of labels (`button_cta`, `button_card`, `nav`, `toggle`, `link` and so on) and what each one covers
 - **Event properties:** the fields sent with every event, such as `base_component`, `current_path` and `destination_section`
@@ -103,7 +103,7 @@ analytics-reports/
 ├── context/    # Context sources, e.g. the ILF newsletter
 │   └── interledger-org/
 │       ├── ilf-newsletter/         # One file per monthly ILF newsletter
-│       └── umami-event-schema.md   # How Umami events are named and grouped
+│       └── intorg-analytics-guide.md   # How Umami events are named and grouped
 ├── docs/       # Team playbook, report questions, cost tracking
 └── README.md
 ```
