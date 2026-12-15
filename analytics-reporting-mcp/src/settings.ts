@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { parseDocument } from 'yaml';
 import { z } from 'zod';
+import { errorMessage } from './errors.js';
 
 const LOG_LEVELS = ['DEBUG', 'INFO', 'WARNING', 'ERROR'] as const;
 
@@ -215,8 +216,4 @@ function validate<T extends z.ZodType>(schema: T, input: unknown, source: string
     return result.data;
   }
   throw new SettingsError(`${source} is not valid:\n${z.prettifyError(result.error)}`);
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
