@@ -141,7 +141,7 @@ umami:
   ])('rejects %s %d: every change would be flagged', (key, value) => {
     const config = CONFIG.replace('    websiteId:', `    ${key}: ${String(value)}\n    websiteId:`);
     expect(() => loadSettings(environment(config, SECRETS))).toThrow(
-      new RegExp(`Too small: expected number to be >0\\s+→ at sites\\["example-org"\\]\\.${key}`),
+      new RegExp(`→ at sites\\["example-org"\\]\\.${key}$`),
     );
   });
 

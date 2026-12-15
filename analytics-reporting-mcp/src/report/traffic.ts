@@ -17,7 +17,7 @@
 
 import { z } from 'zod';
 import type { WebsiteStats } from '../umami/stats.js';
-import { flagAnomaly } from './anomalies.js';
+import { flagAnomaly, type Anomaly } from './anomalies.js';
 import { baselineBlocks, type DateWindow } from './windows.js';
 
 const PERCENT = 100;
@@ -106,6 +106,10 @@ type Figures = z.infer<typeof figuresSchema>;
 type PercentChange = z.infer<typeof percentChangeSchema>;
 type PointChange = z.infer<typeof pointChangeSchema>;
 type Changes = TrafficSection['changes'];
+interface Baselines {
+  threeMonths: Figures;
+  sixMonths: Figures;
+}
 
 export interface BlockStats {
   window: DateWindow;
@@ -176,39 +180,59 @@ function figuresOf(stats: WebsiteStats): Figures {
 
 // Changes are worked out from the figures as reported, so a reader who redoes
 // the arithmetic gets the same result.
-function changesOf(
-  period: Figures,
-  baselines: { threeMonths: Figures; sixMonths: Figures },
-  thresholds: TrafficThresholds,
-): Changes {
-  const { lowVolumeThreshold: low, anomalyThresholdPercent, anomalyThresholdPoints } = thresholds;
-  const against =
-    (anomalyThreshold: number) =>
-    <T extends PercentChange | PointChange>(change: (baseline: Figures) => T) => {
-      const changes = {
-        threeMonths: change(baselines.threeMonths),
-        sixMonths: change(baselines.sixMonths),
-      };
-      return { ...changes, anomaly: flagAnomaly(changes, anomalyThreshold) };
-    };
-  const percent = against(anomalyThresholdPercent);
-  const points = against(anomalyThresholdPoints);
+function changesOf(period: Figures, baselines: Baselines, thresholds: TrafficThresholds): Changes {
+  const {
+    lowVolumeThreshold: low,
+    anomalyThresholdPercent: percent,
+    anomalyThresholdPoints: points,
+  } = thresholds;
   const fewVisits = (baseline: Figures) => period.visits < low || baseline.visits < low;
   return {
-    visitors: percent((baseline) => countChange(period.visitors, baseline.visitors, low)),
-    visits: percent((baseline) => countChange(period.visits, baseline.visits, low)),
-    pageviews: percent((baseline) => countChange(period.pageviews, baseline.pageviews, low)),
-    bounceRatePercent: points((baseline) =>
-      pointChange(period.bounceRatePercent, baseline.bounceRatePercent, fewVisits(baseline)),
+    visitors: againstEachBaseline(
+      baselines,
+      (baseline) => countChange(period.visitors, baseline.visitors, low),
+      percent,
     ),
-    avgVisitDurationSeconds: percent((baseline) =>
-      rateChange(
-        period.avgVisitDurationSeconds,
-        baseline.avgVisitDurationSeconds,
-        fewVisits(baseline),
-      ),
+    visits: againstEachBaseline(
+      baselines,
+      (baseline) => countChange(period.visits, baseline.visits, low),
+      percent,
+    ),
+    pageviews: againstEachBaseline(
+      baselines,
+      (baseline) => countChange(period.pageviews, baseline.pageviews, low),
+      percent,
+    ),
+    bounceRatePercent: againstEachBaseline(
+      baselines,
+      (baseline) =>
+        pointChange(period.bounceRatePercent, baseline.bounceRatePercent, fewVisits(baseline)),
+      points,
+    ),
+    avgVisitDurationSeconds: againstEachBaseline(
+      baselines,
+      (baseline) =>
+        rateChange(
+          period.avgVisitDurationSeconds,
+          baseline.avgVisitDurationSeconds,
+          fewVisits(baseline),
+        ),
+      percent,
     ),
   };
+}
+
+// The change against each baseline, and whether it is an anomaly.
+function againstEachBaseline<T extends PercentChange | PointChange>(
+  baselines: Baselines,
+  changeAgainst: (baseline: Figures) => T,
+  anomalyThreshold: number,
+): { threeMonths: T; sixMonths: T; anomaly: Anomaly | null } {
+  const changes = {
+    threeMonths: changeAgainst(baselines.threeMonths),
+    sixMonths: changeAgainst(baselines.sixMonths),
+  };
+  return { ...changes, anomaly: flagAnomaly(changes, anomalyThreshold) };
 }
 
 function countChange(current: number, baseline: number, threshold: number): PercentChange {
