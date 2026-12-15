@@ -5,6 +5,12 @@
 import { z } from 'zod';
 
 export type FigureValue = number | string;
+
+/** A figure the report cannot show: an unknown kind, or a value of the wrong type. */
+export class FormatError extends Error {
+  override name = 'FormatError';
+}
+
 type Formatter = (value: FigureValue, path: string) => string;
 
 const MINUS = '−';
@@ -22,7 +28,7 @@ const isoDate = z.iso.date();
 const count = numeric((value) => value.toLocaleString(LOCALE));
 const date = text((value, path) => {
   if (!isoDate.safeParse(value).success) {
-    throw new Error(`${path} should be a date, YYYY-MM-DD, got "${value}".`);
+    throw new FormatError(`${path} should be a date, YYYY-MM-DD, got "${value}".`);
   }
   return DATE_FORMAT.format(new Date(`${value}T00:00:00Z`));
 });
@@ -44,7 +50,7 @@ export function formatFigure(path: string, value: FigureValue): string {
   const key = path.split('.').at(-1) ?? '';
   const format = formatterFor(key);
   if (format === undefined) {
-    throw new Error(`No format for ${path}: its last key, "${key}", is not a known kind.`);
+    throw new FormatError(`No format for ${path}: its last key, "${key}", is not a known kind.`);
   }
   return format(value, path);
 }
@@ -56,7 +62,7 @@ function formatterFor(key: string): Formatter | undefined {
 function numeric(format: (value: number) => string): Formatter {
   return (value, path) => {
     if (typeof value !== 'number') {
-      throw new Error(`${path} should be a number, got "${value}".`);
+      throw new FormatError(`${path} should be a number, got "${value}".`);
     }
     return format(value);
   };
@@ -65,7 +71,7 @@ function numeric(format: (value: number) => string): Formatter {
 function text(format: (value: string, path: string) => string): Formatter {
   return (value, path) => {
     if (typeof value !== 'string') {
-      throw new Error(`${path} should be text, got ${String(value)}.`);
+      throw new FormatError(`${path} should be text, got ${String(value)}.`);
     }
     return format(value, path);
   };
