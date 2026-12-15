@@ -3,7 +3,7 @@
 
 import { z } from 'zod';
 import type { WebsiteStatsFetcher } from '../umami/stats.js';
-import { buildTrafficSection, trafficSectionSchema } from './traffic.js';
+import { buildTrafficSection, trafficSectionSchema, type TrafficThresholds } from './traffic.js';
 import { baselineBlocks, reportWindows, windowTimeRange, type DateWindow } from './windows.js';
 
 const REPORT_NOTES = [
@@ -26,8 +26,8 @@ export const reportDataSchema = z.object({
   collectedAt: z
     .string()
     .describe(
-      'When the figures were requested from Umami, ISO 8601 in UTC. Umami can still revise ' +
-        'a past period slightly, so check and render the report from this response, not a new one.',
+      'When the figures were requested from Umami, ISO 8601 in UTC. renderReport fetches ' +
+        'the same closed days again; Umami can still revise a past period slightly.',
     ),
   period: dateWindowSchema.describe('The 14 days the report covers.'),
   baselines: z.object({ threeMonths: baselineSchema, sixMonths: baselineSchema }),
@@ -39,10 +39,9 @@ export const reportDataSchema = z.object({
 
 export type ReportData = z.infer<typeof reportDataSchema>;
 
-export interface ReportSite {
+export interface ReportSite extends TrafficThresholds {
   site: string;
   websiteId: string;
-  lowVolumeThreshold: number;
 }
 
 // Fetches every window at once. One failed request fails the whole report:
@@ -71,7 +70,7 @@ export async function collectReportData(
       sixMonths: baselineOf(baselines.sixMonths),
     },
     notes: [...REPORT_NOTES],
-    traffic: buildTrafficSection(periodStats, blockStats, reportSite.lowVolumeThreshold),
+    traffic: buildTrafficSection(periodStats, blockStats, reportSite),
   };
 }
 

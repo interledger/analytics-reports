@@ -34,6 +34,8 @@ describe('loadSettings', () => {
         'example-org': {
           websiteId: '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e',
           lowVolumeThreshold: 100,
+          anomalyThresholdPercent: 20,
+          anomalyThresholdPoints: 5,
         },
       },
       umami: {
@@ -61,6 +63,8 @@ sites:
   example-org:
     websiteId: 3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e
     lowVolumeThreshold: 50
+    anomalyThresholdPercent: 12.5
+    anomalyThresholdPoints: 3
   other-org:
     websiteId: 0b6f1c2d-3e4f-4a5b-9c6d-7e8f9a0b1c2d
 umami:
@@ -77,8 +81,18 @@ umami:
     });
     expect(settings.context).toEqual({ directory: '../context', lookbackDays: 7 });
     expect(settings.sites).toEqual({
-      'example-org': { websiteId: '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e', lowVolumeThreshold: 50 },
-      'other-org': { websiteId: '0b6f1c2d-3e4f-4a5b-9c6d-7e8f9a0b1c2d', lowVolumeThreshold: 100 },
+      'example-org': {
+        websiteId: '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e',
+        lowVolumeThreshold: 50,
+        anomalyThresholdPercent: 12.5,
+        anomalyThresholdPoints: 3,
+      },
+      'other-org': {
+        websiteId: '0b6f1c2d-3e4f-4a5b-9c6d-7e8f9a0b1c2d',
+        lowVolumeThreshold: 100,
+        anomalyThresholdPercent: 20,
+        anomalyThresholdPoints: 5,
+      },
     });
     expect(settings.umami).toEqual({
       apiUrl: 'https://api.umami.example.com/v1',
@@ -117,6 +131,18 @@ umami:
   it('rejects a negative low-volume threshold', () => {
     const config = CONFIG.replace('    websiteId:', '    lowVolumeThreshold: -1\n    websiteId:');
     expect(() => loadSettings(environment(config, SECRETS))).toThrow(/lowVolumeThreshold/);
+  });
+
+  it.each([
+    ['anomalyThresholdPercent', 0],
+    ['anomalyThresholdPercent', -5],
+    ['anomalyThresholdPoints', 0],
+    ['anomalyThresholdPoints', -1],
+  ])('rejects %s %d: every change would be flagged', (key, value) => {
+    const config = CONFIG.replace('    websiteId:', `    ${key}: ${String(value)}\n    websiteId:`);
+    expect(() => loadSettings(environment(config, SECRETS))).toThrow(
+      new RegExp(`Too small: expected number to be >0\\s+→ at sites\\["example-org"\\]\\.${key}`),
+    );
   });
 
   it('rejects a log level outside DEBUG, INFO, WARNING and ERROR', () => {

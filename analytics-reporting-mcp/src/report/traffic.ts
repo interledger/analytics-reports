@@ -17,6 +17,7 @@
 
 import { z } from 'zod';
 import type { WebsiteStats } from '../umami/stats.js';
+import { flagAnomaly } from './anomalies.js';
 import { baselineBlocks, type DateWindow } from './windows.js';
 
 const PERCENT = 100;
@@ -62,8 +63,16 @@ const pointChangeSchema = z.object({
   lowVolume: z.boolean().describe('A side has fewer visits than the low-volume threshold.'),
 });
 
+const anomalySchema = z
+  .enum(['up', 'down'])
+  .nullable()
+  .describe(
+    'up or down when the change is at least the site threshold against both baselines, ' +
+      'in the same direction, and neither side is low volume: explain it. Null otherwise.',
+  );
+
 function againstBaselines<T extends z.ZodType>(change: T) {
-  return z.object({ threeMonths: change, sixMonths: change });
+  return z.object({ threeMonths: change, sixMonths: change, anomaly: anomalySchema });
 }
 
 const blockSchema = z.object({
@@ -103,11 +112,20 @@ export interface BlockStats {
   stats: WebsiteStats;
 }
 
+export interface TrafficThresholds {
+  /** Below this many (visits, for rates) a change is low volume. */
+  lowVolumeThreshold: number;
+  /** The smallest % change flagged as an anomaly. */
+  anomalyThresholdPercent: number;
+  /** The smallest bounce-rate change, in points, flagged as an anomaly. */
+  anomalyThresholdPoints: number;
+}
+
 // `blocks` holds the SIX_MONTH_BLOCKS blocks before the period, oldest first.
 export function buildTrafficSection(
   period: WebsiteStats,
   blocks: readonly BlockStats[],
-  lowVolumeThreshold: number,
+  thresholds: TrafficThresholds,
 ): TrafficSection {
   const baselines = baselineBlocks(blocks.map((block) => block.stats));
   const figures = {
@@ -117,7 +135,7 @@ export function buildTrafficSection(
   };
   return {
     ...figures,
-    changes: changesOf(figures.period, figures, lowVolumeThreshold),
+    changes: changesOf(figures.period, figures, thresholds),
     blocks: blocks.map(({ window, stats }) => ({ ...window, ...stats })),
   };
 }
@@ -161,21 +179,29 @@ function figuresOf(stats: WebsiteStats): Figures {
 function changesOf(
   period: Figures,
   baselines: { threeMonths: Figures; sixMonths: Figures },
-  threshold: number,
+  thresholds: TrafficThresholds,
 ): Changes {
-  const against = <T>(change: (baseline: Figures) => T) => ({
-    threeMonths: change(baselines.threeMonths),
-    sixMonths: change(baselines.sixMonths),
-  });
-  const fewVisits = (baseline: Figures) => period.visits < threshold || baseline.visits < threshold;
+  const { lowVolumeThreshold: low, anomalyThresholdPercent, anomalyThresholdPoints } = thresholds;
+  const against =
+    (anomalyThreshold: number) =>
+    <T extends PercentChange | PointChange>(change: (baseline: Figures) => T) => {
+      const changes = {
+        threeMonths: change(baselines.threeMonths),
+        sixMonths: change(baselines.sixMonths),
+      };
+      return { ...changes, anomaly: flagAnomaly(changes, anomalyThreshold) };
+    };
+  const percent = against(anomalyThresholdPercent);
+  const points = against(anomalyThresholdPoints);
+  const fewVisits = (baseline: Figures) => period.visits < low || baseline.visits < low;
   return {
-    visitors: against((baseline) => countChange(period.visitors, baseline.visitors, threshold)),
-    visits: against((baseline) => countChange(period.visits, baseline.visits, threshold)),
-    pageviews: against((baseline) => countChange(period.pageviews, baseline.pageviews, threshold)),
-    bounceRatePercent: against((baseline) =>
+    visitors: percent((baseline) => countChange(period.visitors, baseline.visitors, low)),
+    visits: percent((baseline) => countChange(period.visits, baseline.visits, low)),
+    pageviews: percent((baseline) => countChange(period.pageviews, baseline.pageviews, low)),
+    bounceRatePercent: points((baseline) =>
       pointChange(period.bounceRatePercent, baseline.bounceRatePercent, fewVisits(baseline)),
     ),
-    avgVisitDurationSeconds: against((baseline) =>
+    avgVisitDurationSeconds: percent((baseline) =>
       rateChange(
         period.avgVisitDurationSeconds,
         baseline.avgVisitDurationSeconds,

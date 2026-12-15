@@ -40,7 +40,9 @@ export function registerGetReportData(
       description:
         'Returns the Umami figures of the biweekly report for one site: the 14-day period ' +
         'against the 3- and 6-month baselines, with the changes already worked out. Every ' +
-        'figure has a fixed path, such as traffic.changes.visitors.threeMonths.percentChange.',
+        'figure has a fixed path, such as traffic.changes.visitors.threeMonths.percentChange. ' +
+        'Each metric in traffic.changes has an anomaly flag, up, down or null: explain only ' +
+        'the flagged metrics.',
       inputSchema,
       outputSchema: reportDataSchema,
       annotations: { readOnlyHint: true, openWorldHint: true },
