@@ -91,10 +91,15 @@ Visitors rose {{traffic.changes.visitors.threeMonths.percentChange}} against a t
 
 - The path must lead to a single value: a number or a date. Never to an
   object, and never to a `null` value.
+- Bounce rate is already a percentage, so its change is in points, not
+  percent: `{{traffic.changes.bounceRatePercent.threeMonths.pointChange}}`.
+  Every other metric's change is a `percentChange`.
 - The template formats each value and adds its sign and unit, such as
-  `+12.3%` or `1m 23s`. Don't type a sign, a unit or a `%`.
-- Pick the verb from the sign: "rose" for a positive change, "fell" for a
-  negative one.
+  `+12.3%`, `+1.2 pts` or `1m 23s`. Don't type a sign, a unit or a `%`.
+- Pick the verb from the sign, for each baseline on its own: "rose" for a
+  positive change, "fell" for a negative one, "held steady" for zero. When
+  the three-month and six-month changes go opposite ways, say so with one
+  verb for each.
 
 ## No digits in the text
 

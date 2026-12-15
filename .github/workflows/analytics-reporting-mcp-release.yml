@@ -1,6 +1,7 @@
 name: analytics-reporting-mcp release
 
-# Releases the server when a change to analytics-reporting-mcp/ reaches main.
+# Releases the server when a change to analytics-reporting-mcp/, context/ or
+# prompts/ reaches main: the image ships context/ and prompts/.
 # The version comes from the conventional commits since the last release
 # (scripts/next-version.sh). The image, the chart and the git tag all carry
 # that one version.
