@@ -1,6 +1,7 @@
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { checkSitesHaveContext, loadContextCatalog } from './context/catalog.js';
 import { createLogger, type Logger } from './logger.js';
+import { loadReportInstructions } from './prompts/instructions.js';
 import { createServerFactory } from './server.js';
 import { loadSettings, type Settings } from './settings.js';
 import { startHttpServer } from './transports/http.js';
@@ -25,6 +26,8 @@ async function main(): Promise<void> {
     'Context loaded',
   );
   checkSitesHaveContext(catalog, Object.keys(settings.sites), settings.context.directory);
+  const reportInstructions = loadReportInstructions(settings.prompts.directory);
+  logger.info({ directory: settings.prompts.directory }, 'Prompts loaded');
   const factory = createServerFactory({
     version,
     checkUmamiConnection: () => checkUmamiConnection(settings.umami),
@@ -34,6 +37,7 @@ async function main(): Promise<void> {
       fetchStats: (websiteId, range) => fetchWebsiteStats(settings.umami, websiteId, range),
       now: () => new Date(),
     },
+    reportInstructions,
     logger,
   });
   if (settings.server.transport === 'stdio') {

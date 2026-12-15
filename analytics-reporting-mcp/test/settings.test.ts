@@ -30,6 +30,7 @@ describe('loadSettings', () => {
       logging: { level: 'INFO', json: false },
       server: { transport: 'http', host: '127.0.0.1', port: 3000, allowedHosts: [] },
       context: { directory: '/app/context', lookbackDays: 31 },
+      prompts: { directory: '/app/prompts' },
       sites: {
         'example-org': {
           websiteId: '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e',
@@ -59,6 +60,8 @@ server:
 context:
   directory: ../context
   lookbackDays: 7
+prompts:
+  directory: ../prompts
 sites:
   example-org:
     websiteId: 3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e
@@ -80,6 +83,7 @@ umami:
       allowedHosts: ['mcp.example.com'],
     });
     expect(settings.context).toEqual({ directory: '../context', lookbackDays: 7 });
+    expect(settings.prompts).toEqual({ directory: '../prompts' });
     expect(settings.sites).toEqual({
       'example-org': {
         websiteId: '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e',
@@ -143,6 +147,11 @@ umami:
     expect(() => loadSettings(environment(config, SECRETS))).toThrow(
       new RegExp(`→ at sites\\["example-org"\\]\\.${key}$`),
     );
+  });
+
+  it('rejects an unknown key in prompts', () => {
+    const config = `prompts:\n  folder: ../prompts\n${CONFIG}`;
+    expect(() => loadSettings(environment(config, SECRETS))).toThrow(/"folder"[\s\S]*→ at prompts/);
   });
 
   it('rejects a log level outside DEBUG, INFO, WARNING and ERROR', () => {

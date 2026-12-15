@@ -50,6 +50,8 @@ export const CONTEXT_FILES: Record<string, string> = {
   'other-org/guide.md': '# Other site guide\n',
 };
 
+export const REPORT_INSTRUCTIONS = '# Biweekly report\n\nWrite the report.\n';
+
 export function contextSource(lookbackDays = 31): ReportContextSource {
   return { catalog: loadContextCatalog(writeTempTree(CONTEXT_FILES)), lookbackDays };
 }

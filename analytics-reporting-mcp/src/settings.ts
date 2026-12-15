@@ -10,6 +10,8 @@ const DEFAULT_PORT = 3000;
 const DEFAULT_UMAMI_TIMEOUT_MS = 10_000;
 // Where the image holds the repository's context folder. See the Dockerfile.
 const DEFAULT_CONTEXT_DIRECTORY = '/app/context';
+// Where the image holds the repository's prompts folder. See the Dockerfile.
+const DEFAULT_PROMPTS_DIRECTORY = '/app/prompts';
 // A newsletter can still drive traffic weeks after it is sent.
 const DEFAULT_CONTEXT_LOOKBACK_DAYS = 31;
 const MAX_CONTEXT_LOOKBACK_DAYS = 366;
@@ -72,6 +74,12 @@ const contextSchema = z
   })
   .strict();
 
+const promptsSchema = z
+  .object({
+    directory: z.string().min(1).default(DEFAULT_PROMPTS_DIRECTORY),
+  })
+  .strict();
+
 const siteSchema = z
   .object({
     websiteId: z.uuid(),
@@ -101,6 +109,7 @@ const configFileSchema = z
     logging: loggingSchema.prefault({}),
     server: serverSchema.prefault({}),
     context: contextSchema.prefault({}),
+    prompts: promptsSchema.prefault({}),
     sites: sitesSchema,
     umami: z
       .object({
@@ -130,6 +139,8 @@ export type ServerSettings = ConfigFile['server'];
 
 export type ContextSettings = ConfigFile['context'];
 
+export type PromptsSettings = ConfigFile['prompts'];
+
 export type SiteSettings = z.infer<typeof siteSchema>;
 
 /** The configured sites, by site key. */
@@ -145,6 +156,7 @@ export interface Settings {
   logging: LoggingSettings;
   server: ServerSettings;
   context: ContextSettings;
+  prompts: PromptsSettings;
   sites: SitesSettings;
   umami: UmamiSettings;
 }
@@ -161,6 +173,7 @@ export function loadSettings(environment: NodeJS.ProcessEnv = process.env): Sett
     logging: config.logging,
     server: config.server,
     context: config.context,
+    prompts: config.prompts,
     sites: config.sites,
     umami: {
       apiUrl: config.umami.apiUrl,
