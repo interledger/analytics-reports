@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { errorMessage } from '../errors.js';
 
 const REPORT_PROMPT_FILE = 'biweekly-report.md';
 
@@ -26,8 +27,4 @@ function readPrompt(path: string): string {
         'Set prompts.directory in the config file to the folder that holds it.',
     );
   }
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

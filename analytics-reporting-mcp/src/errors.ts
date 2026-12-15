@@ -1,0 +1,4 @@
+// The text to show for anything thrown: an Error's message, or the value as text.
+export function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}

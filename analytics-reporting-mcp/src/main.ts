@@ -1,5 +1,6 @@
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { checkSitesHaveContext, loadContextCatalog } from './context/catalog.js';
+import { errorMessage } from './errors.js';
 import { createLogger, type Logger } from './logger.js';
 import { loadReportInstructions } from './prompts/instructions.js';
 import { createServerFactory } from './server.js';
@@ -63,7 +64,6 @@ async function serveHttp(
 }
 
 main().catch((error: unknown) => {
-  const message = error instanceof Error ? error.message : String(error);
-  process.stderr.write(`analytics-reporting-mcp failed to start: ${message}\n`);
+  process.stderr.write(`analytics-reporting-mcp failed to start: ${errorMessage(error)}\n`);
   process.exitCode = 1;
 });

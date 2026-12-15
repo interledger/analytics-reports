@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
+import { errorMessage } from '../errors.js';
 import { ContextError, parseContextDocument, type ContextDocument } from './document.js';
 
 const MARKDOWN_EXTENSION = '.md';
@@ -88,8 +89,4 @@ function readContextFile(directory: string, path: string): string {
   } catch (error) {
     throw new ContextError(`Cannot read ${path}: ${errorMessage(error)}`);
   }
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
