@@ -19,7 +19,7 @@ This project automates that work. It pulls data from Umami, uses AI to analyse i
 **F.A.B** (Frontend Assistant Bot) is the agent in Slack. Anyone can talk to it in `#no-more-manualytics`. F.A.B is a [Hermes Agent](https://github.com/NousResearch/hermes-agent) with several profiles, one for each job. The `analyticsbot` profile answers in `#no-more-manualytics` and uses two MCP servers:
 
 - **Umami MCP:** Umami's official MCP server. It gives direct, read-only access to the Umami data, to answer questions in the channel.
-- **`analytics-reporting-mcp`:** this repo's MCP server. It returns the report's figures (`getReportData`), serves the [context files](#context-files) (`getReportContext`), and will generate the **PDF** report from a predefined template.
+- **`analytics-reporting-mcp`:** this repo's MCP server. It serves the prompt for writing the report (`getReportInstructions`), returns the report's figures (`getReportData`), serves the [context files](#context-files) (`getReportContext`), and will generate the **PDF** report from a predefined template.
 
 ```mermaid
 flowchart LR
@@ -54,7 +54,7 @@ flowchart LR
 - **Questions:** anyone in `#no-more-manualytics` can ask F.A.B about the analytics. It answers with the Umami MCP.
 - **Scope:** the `analyticsbot` profile has no file, web search, browser or terminal tools. It can only use its two MCP servers. It only reads analytics, and cannot change Umami.
 
-> _TBD:_ `getReportData` and `getReportContext` exist; `renderReport` (the PDF) is planned. The profile doesn't use `analytics-reporting-mcp` yet: today it uses only the Umami MCP.
+> _TBD:_ `getReportInstructions`, `getReportData` and `getReportContext` exist; `renderReport` (the PDF) is planned. The profile doesn't use `analytics-reporting-mcp` yet: today it uses only the Umami MCP.
 
 ## What the report covers
 
@@ -76,7 +76,7 @@ It gives insight into:
 Each scheduled report follows these steps. See [Architecture](#architecture) for the parts.
 
 1. **Schedule:** a Hermes cron job tells F.A.B to generate a predefined report.
-2. **Collect:** F.A.B calls `getReportData` on `analytics-reporting-mcp`, which reads the figures from the Umami API: the 2-week period against the 3- and 6-month baselines, with the changes already worked out.
+2. **Collect:** F.A.B calls `getReportInstructions` for the steps and rules of the report, then `getReportData` on `analytics-reporting-mcp`, which reads the figures from the Umami API: the 2-week period against the 3- and 6-month baselines, with the changes already worked out.
 3. **Analyse:** F.A.B calls `getReportContext` for the site and period. The LLM writes the report's sections from the figures and the context, as structured data (JSON): prose, plus references to figures by their path in the `getReportData` output (for example `traffic.changes.visitors.threeMonths`). It never types a number itself.
 4. **Check:** every figure reference in the sections must exist in the `getReportData` output.
 5. **Write up:** the LLM passes the sections to a tool of `analytics-reporting-mcp` (planned: `renderReport`), which checks the references, takes the numbers from the data and fills the predefined **PDF** template. A rejected input goes back to the LLM, which fixes it in the same run.
@@ -138,7 +138,7 @@ analytics-reports/
 ├── .github/workflows/        # CI and releases of analytics-reporting-mcp
 ├── analytics-reporting-mcp/  # MCP server for Umami data (TypeScript, Docker image, Helm chart)
 ├── config/     # Report-side site settings (branding, recipients), if they land here. Not built
-├── prompts/    # AI prompts and report templates
+├── prompts/    # AI prompts. The MCP image ships the folder; getReportInstructions serves biweekly-report.md
 ├── context/    # Context sources, e.g. the ILF newsletter
 │   └── interledger-org/
 │       ├── ilf-newsletter/         # One file per monthly ILF newsletter
@@ -155,9 +155,17 @@ analytics-reports/
 
 ### Analytics reporting MCP server
 
-[`analytics-reporting-mcp/`](analytics-reporting-mcp/) is a TypeScript MCP server that pulls the report's figures from the Umami API and will generate the PDF report from a predefined template. Today it has four tools: `getReportData` returns the figures of the biweekly report for a site (so far its `traffic` section), `getReportContext` returns the context files for a site and reporting period, `isUmamiConnected` checks that Umami can be reached and accepts the credentials, and `getVersion` returns the server version. It also serves every context file as an MCP resource. It is configured with YAML files and ships as a Docker image and a Helm chart.
+[`analytics-reporting-mcp/`](analytics-reporting-mcp/) is a TypeScript MCP server that pulls the report's figures from the Umami API and will generate the PDF report from a predefined template. Today it has five tools:
 
-Every merge to `main` that changes the folder releases a new version. The version comes from the conventional commits (`feat:` bumps the minor version, `fix:` and other changes the patch version, a breaking change the major version), and the image and the chart always share it. The release workflow can also be run by hand to release a patch.
+- **`getReportInstructions`:** the prompt for writing the biweekly report
+- **`getReportData`:** the figures of the biweekly report for a site (so far its `traffic` section)
+- **`getReportContext`:** the context files for a site and reporting period
+- **`isUmamiConnected`:** checks that Umami can be reached and accepts the credentials
+- **`getVersion`:** the server version
+
+It also serves every context file as an MCP resource. It is configured with YAML files and ships as a Docker image and a Helm chart.
+
+Every merge to `main` that changes the folder, `context/` or `prompts/` releases a new version. The version comes from the conventional commits (`feat:` bumps the minor version, `fix:` and other changes the patch version, a breaking change the major version), and the image and the chart always share it. The release workflow can also be run by hand to release a patch.
 
 See [its README](analytics-reporting-mcp/README.md) to run it locally, test it, deploy it, and for how releases work.
 

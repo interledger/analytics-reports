@@ -32,6 +32,12 @@ context:
   # in the reporting period or this many days before it.
   lookbackDays: 31
 
+prompts:
+  # The prompts folder of the repository, which holds the report prompt
+  # (biweekly-report.md) that getReportInstructions returns. The image holds it
+  # at /app/prompts, the default.
+  directory: ../prompts
+
 # The sites the reports cover. Required: the server refuses to start without
 # at least one. Each key must match a folder of the context folder
 # (context/<site>/), or the server refuses to start.
