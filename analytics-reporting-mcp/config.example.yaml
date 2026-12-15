@@ -43,6 +43,13 @@ sites:
     # Below this many visits (or this count, for visitors and views), the
     # report shows no % change and flags low volume instead. Default 100.
     lowVolumeThreshold: 100
+    # A metric is flagged as an anomaly, for the report to explain, when it
+    # changed at least this % against both baselines, in the same direction,
+    # and neither side is low volume. A rule of thumb, not a statistical test.
+    # Must be above 0. Default 20.
+    anomalyThresholdPercent: 20
+    # The same for the bounce rate, in percentage points. Default 5.
+    anomalyThresholdPoints: 5
 
 umami:
   # The Umami API root: https://<umami-host>/api for a self-hosted Umami,
