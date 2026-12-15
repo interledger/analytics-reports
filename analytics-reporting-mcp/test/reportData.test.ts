@@ -8,7 +8,13 @@ import {
 } from '../src/umami/stats.js';
 import { WEBSITE_ID, WINDOW_STATS } from './helpers.js';
 
-const SITE = { site: 'example-org', websiteId: WEBSITE_ID, lowVolumeThreshold: 100 };
+const SITE = {
+  site: 'example-org',
+  websiteId: WEBSITE_ID,
+  lowVolumeThreshold: 100,
+  anomalyThresholdPercent: 20,
+  anomalyThresholdPoints: 5,
+};
 const PERIOD_START = Date.UTC(2026, 10, 30);
 const COLLECTED_AT = new Date('2026-12-14T06:30:00Z');
 const PERIOD_STATS: WebsiteStats = {
@@ -86,6 +92,21 @@ describe('collectReportData', () => {
       percentChange: null,
       lowVolume: true,
     });
+  });
+
+  it("uses the site's anomaly thresholds", async () => {
+    // The period has about 8 times the visitors of each block, and a bounce
+    // rate 29 points higher.
+    const collect = (thresholds: object) =>
+      collectReportData({ ...SITE, ...thresholds }, '2026-12-13', recordingFetcher(), COLLECTED_AT);
+
+    const low = await collect({ anomalyThresholdPercent: 20, anomalyThresholdPoints: 5 });
+    const high = await collect({ anomalyThresholdPercent: 1_000, anomalyThresholdPoints: 30 });
+
+    expect(low.traffic.changes.visitors.anomaly).toBe('up');
+    expect(low.traffic.changes.bounceRatePercent.anomaly).toBe('up');
+    expect(high.traffic.changes.visitors.anomaly).toBeNull();
+    expect(high.traffic.changes.bounceRatePercent.anomaly).toBeNull();
   });
 
   it('fails the whole report when one request fails', async () => {

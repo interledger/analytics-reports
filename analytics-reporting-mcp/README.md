@@ -24,7 +24,7 @@ Every tool only reads. `getReportData` makes 13 requests to `GET /websites/:webs
 | Path | Meaning |
 | --- | --- |
 | `site`, `websiteId` | The site and its website ID in Umami |
-| `collectedAt` | When the figures were requested from Umami, ISO 8601 in UTC. Umami can still revise a past period slightly, so the figure check and the template use this response, never a new fetch |
+| `collectedAt` | When the figures were requested from Umami, ISO 8601 in UTC. Umami can still revise a past period slightly. The planned `renderReport` tool fetches the same closed days again (same `site` and `to`) and checks the references against that fetch |
 | `period.from`, `period.to` | The 14 days of the report |
 | `baselines.threeMonths`, `baselines.sixMonths` | `from`, `to` and `blockCount` of each baseline |
 | `notes` | How to read the figures (visitor estimates, monthly visitor ID) |
@@ -34,6 +34,7 @@ Every tool only reads. `getReportData` makes 13 requests to `GET /websites/:webs
 | `traffic.changes.<metric>.<baseline>.percentChange` | Change of the period against the baseline, in %, 1 decimal. `<metric>` is `visitors`, `visits`, `pageviews` or `avgVisitDurationSeconds`; `<baseline>` is `threeMonths` or `sixMonths` |
 | `traffic.changes.bounceRatePercent.<baseline>.pointChange` | Change in percentage points, 1 decimal |
 | `traffic.changes.<metric>.<baseline>.lowVolume` | `true` when the period or the baseline is below the site's `lowVolumeThreshold` (for rates: its visits). The change is then `null`: report low volume, not a % |
+| `traffic.changes.<metric>.anomaly` | `up` or `down` when the change is at least the site's threshold against both baselines, in the same direction, and neither side is low volume; else `null`. The threshold is `anomalyThresholdPercent` (`anomalyThresholdPoints` for the bounce rate). The report explains only flagged metrics |
 | `traffic.blocks[]` | The raw Umami figures of each block, oldest first, so every baseline can be traced |
 
 Changes are worked out from the figures as returned (rounded), so a reader who redoes the arithmetic gets the same result. Halves round away from zero (−2.25 → −2.3). A change is also `null` when the baseline is 0.
@@ -63,7 +64,7 @@ These two paths are the only environment variables ([`.env.example`](.env.exampl
 
 `umami.apiUrl` must use `https`. Plain `http` is allowed only for `localhost`, `127.0.0.1` and `[::1]`, because the API key is sent to this URL. It must not hold credentials (`user:password@`). If Umami answers with a redirect, set `apiUrl` to the final URL.
 
-`sites` lists the sites the reports cover, by the name of their folder in the context folder (for example `interledger-org`). Each has a `websiteId`, the site's website ID in Umami (Settings → Websites), and a `lowVolumeThreshold` (default 100). `sites` is required: the server refuses to start without at least one site, or when a site has no folder in the context folder.
+`sites` lists the sites the reports cover, by the name of their folder in the context folder (for example `interledger-org`). Each has a `websiteId`, the site's website ID in Umami (Settings → Websites), a `lowVolumeThreshold` (default 100), and the anomaly thresholds `anomalyThresholdPercent` (default 20) and `anomalyThresholdPoints` (default 5, for the bounce rate), each above 0. `sites` is required: the server refuses to start without at least one site, or when a site has no folder in the context folder.
 
 `context.directory` is the context folder: `/app/context` by default, the folder in the image. Locally, `../context`. `context.lookbackDays` (default 31) is how many days before a reporting period a dated document still belongs to its report: a newsletter can drive traffic for weeks.
 
@@ -192,4 +193,5 @@ To see the next version locally: `scripts/next-version.sh auto` (or `patch`). It
 - **The `common` library chart** from [interledger/charts](https://github.com/interledger/charts), like other Interledger charts.
 - **Baselines are the average of 2-week blocks**, not a 3- or 6-month window divided by its length. Umami counts a visitor once per window, and a visitor's ID stays the same for a calendar month. Someone who visits in two blocks of the same month is 2 visitors in the blocks but 1 in the whole window, so dividing the whole window undercounts visitors (about 5% on interledger.org in December 2026). Blocks count visitors the same way as the 2-week period, so the comparison is like for like. See the comment at the top of [`src/report/traffic.ts`](src/report/traffic.ts).
 - **The tool works out the changes**, so Claude does no arithmetic and every number in the report traces back to Umami. A change on a count below `lowVolumeThreshold` is `null` and flagged, because a % of a small number is noise.
+- **Anomalies are flagged in code, against both baselines**, so Claude explains changes but never decides which ones matter. A change against one baseline only is not flagged: the other baseline says it is not unusual. The thresholds (20% and 5 points by default) are a rule of thumb that is easy to explain, not a statistical test, and each site can set its own.
 - **Website IDs in `config.yaml`, not in the image:** a website ID belongs to one Umami instance (another Umami gives the site another ID), so it sits next to `umami.apiUrl`. The chart's `values.yaml` ships the defaults. The server refuses to start without a site, or when a site has no context folder, so a stale config or a typo fails before any report.

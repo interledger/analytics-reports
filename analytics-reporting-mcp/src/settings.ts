@@ -15,6 +15,10 @@ const DEFAULT_CONTEXT_LOOKBACK_DAYS = 31;
 const MAX_CONTEXT_LOOKBACK_DAYS = 366;
 // Below this many visits a % change is noise, so the report flags low volume instead.
 const DEFAULT_LOW_VOLUME_THRESHOLD = 100;
+// A change this large against both baselines is flagged for the report to
+// explain. A rule of thumb that is easy to explain, not a statistical test.
+const DEFAULT_ANOMALY_THRESHOLD_PERCENT = 20;
+const DEFAULT_ANOMALY_THRESHOLD_POINTS = 5;
 // A site key is the name of its folder in the context folder, such as interledger-org.
 const SITE_KEY = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 // The largest delay Node timers accept; a larger value fires after about 1 ms.
@@ -72,6 +76,8 @@ const siteSchema = z
   .object({
     websiteId: z.uuid(),
     lowVolumeThreshold: z.number().int().min(0).default(DEFAULT_LOW_VOLUME_THRESHOLD),
+    anomalyThresholdPercent: z.number().positive().default(DEFAULT_ANOMALY_THRESHOLD_PERCENT),
+    anomalyThresholdPoints: z.number().positive().default(DEFAULT_ANOMALY_THRESHOLD_POINTS),
   })
   .strict();
 

@@ -80,7 +80,12 @@ export const umamiSettings: UmamiSettings = {
 export const WEBSITE_ID = '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e';
 
 export const SITES: SitesSettings = {
-  'example-org': { websiteId: WEBSITE_ID, lowVolumeThreshold: 100 },
+  'example-org': {
+    websiteId: WEBSITE_ID,
+    lowVolumeThreshold: 100,
+    anomalyThresholdPercent: 20,
+    anomalyThresholdPoints: 5,
+  },
 };
 
 // The figures every window has, unless a test says otherwise.

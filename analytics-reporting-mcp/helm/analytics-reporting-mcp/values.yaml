@@ -24,6 +24,11 @@ config:
       websiteId: 50d81dd1-bd02-4f82-8a55-34a09ccbbbd9
       # Below this many visits, the report flags low volume instead of a % change.
       lowVolumeThreshold: 100
+      # A metric is flagged as an anomaly when it changed at least this much
+      # against both baselines, in the same direction. Must be above 0.
+      anomalyThresholdPercent: 20
+      # The same for the bounce rate, in percentage points.
+      anomalyThresholdPoints: 5
   umami:
     # The Umami API root: https://<umami-host>/api for a self-hosted Umami,
     # https://api.umami.is/v1 for Umami Cloud. It must use https.
