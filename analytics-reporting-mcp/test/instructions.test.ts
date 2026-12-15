@@ -21,6 +21,19 @@ describe('loadReportInstructions', () => {
     );
   });
 
+  it('says which setting to fix when the report prompt is missing', () => {
+    const directory = writeTempTree({ 'other.md': REPORT_INSTRUCTIONS });
+    expect(() => loadReportInstructions(directory)).toThrow('Set prompts.directory');
+  });
+
+  it('fails on an empty report prompt, and names the file', () => {
+    const directory = writeTempTree({ 'biweekly-report.md': ' \n\t\n' });
+    expect(() => loadReportInstructions(directory)).toThrow(PromptError);
+    expect(() => loadReportInstructions(directory)).toThrow(
+      `The report prompt ${join(directory, 'biweekly-report.md')} is empty`,
+    );
+  });
+
   it('reads the report prompt of this repository, which names the tools it calls', () => {
     const instructions = loadReportInstructions(REPOSITORY_PROMPTS);
     expect(instructions).toContain(GET_REPORT_DATA_TOOL);

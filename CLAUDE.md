@@ -78,7 +78,7 @@ Keep general Umami knowledge and site-specific knowledge apart. A new site gets 
 ## Git
 
 - Conventional commits, e.g. `docs(readme): ...`, `feat(collector): ...`.
-- Commit messages set the version of `analytics-reporting-mcp`: every merge to `main` that touches the folder releases it. A breaking change (`!` or `BREAKING CHANGE:`) bumps major, `feat` minor, anything else patch. The image, the Helm chart and the tag `analytics-reporting-mcp-v<version>` share one version; never set a version by hand. See `analytics-reporting-mcp/README.md`.
+- Commit messages set the version of `analytics-reporting-mcp`: every merge to `main` that touches the folder, `context/` or `prompts/` releases it (the image ships both). A breaking change (`!` or `BREAKING CHANGE:`) bumps major, `feat` minor, anything else patch. The image, the Helm chart and the tag `analytics-reporting-mcp-v<version>` share one version; never set a version by hand. See `analytics-reporting-mcp/README.md`.
 - One PR, one idea. Keep PRs small; put refactors and formatting in separate PRs.
 - Review your own diff.
 - PR descriptions: a one-line summary, then **Changes** and **Notes** sections. Keep them short.
