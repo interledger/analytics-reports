@@ -1,20 +1,14 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { checkSections } from '../src/render/figureReferences.js';
 import type { Sections } from '../src/render/sections.js';
-import { collectReportData, type ReportData } from '../src/report/reportData.js';
-import type { WebsiteStatsFetcher } from '../src/umami/stats.js';
-import { contextSource, NOW, SITES, WINDOW_STATS } from './helpers.js';
+import type { ReportData } from '../src/report/reportData.js';
+import { contextSource, exampleReportData, periodFetcher, WINDOW_STATS } from './helpers.js';
 
-const TO = '2026-12-13';
-const PERIOD_START = Date.UTC(2026, 10, 30);
 const NEWSLETTER_PATH = 'example-org/newsletter/2026-11.md';
 
 // Visitors up 30% against both baselines, everything else as usual: only
 // visitors is flagged.
-const fetchStats: WebsiteStatsFetcher = (_websiteId, range) =>
-  Promise.resolve(
-    range.startAt === PERIOD_START ? { ...WINDOW_STATS, visitors: 1_300 } : WINDOW_STATS,
-  );
+const fetchStats = periodFetcher({ ...WINDOW_STATS, visitors: 1_300 });
 
 const VISITORS_ENTRY = {
   metric: 'visitors' as const,
@@ -51,14 +45,7 @@ function withFirstBullet(bullet: string): Sections {
 }
 
 beforeAll(async () => {
-  const settings = SITES['example-org'];
-  if (settings === undefined) throw new Error('helpers.ts has no example-org site');
-  data = await collectReportData(
-    { site: 'example-org', ...settings },
-    TO,
-    fetchStats,
-    new Date(NOW),
-  );
+  data = await exampleReportData(fetchStats);
 });
 
 describe('checkSections', () => {

@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import { Writable } from 'node:stream';
 import { loadContextCatalog } from '../src/context/catalog.js';
 import { createLogger, type Logger } from '../src/logger.js';
+import { collectReportData, type ReportData } from '../src/report/reportData.js';
 import type { ReportContextSource } from '../src/tools/getReportContext.js';
 import type { ReportDataSource } from '../src/tools/getReportData.js';
 import type { SitesSettings, UmamiSettings } from '../src/settings.js';
@@ -106,4 +107,27 @@ export function reportDataSource(
   fetchStats: WebsiteStatsFetcher = () => Promise.resolve(WINDOW_STATS),
 ): ReportDataSource {
   return { sites: SITES, fetchStats, now: () => new Date(NOW) };
+}
+
+// The period of a report whose last day is REPORT_TO.
+export const REPORT_TO = '2026-12-13';
+export const REPORT_PERIOD_START = Date.UTC(2026, 10, 30);
+
+// The report data of example-org for the period ending REPORT_TO, collected
+// at NOW, with Umami answering through fetchStats.
+export function exampleReportData(fetchStats: WebsiteStatsFetcher): Promise<ReportData> {
+  const settings = SITES['example-org'];
+  if (settings === undefined) throw new Error('SITES has no example-org');
+  return collectReportData(
+    { site: 'example-org', ...settings },
+    REPORT_TO,
+    fetchStats,
+    new Date(NOW),
+  );
+}
+
+// Answers the period with periodStats and every block with WINDOW_STATS.
+export function periodFetcher(periodStats: WebsiteStats): WebsiteStatsFetcher {
+  return (_websiteId, range) =>
+    Promise.resolve(range.startAt === REPORT_PERIOD_START ? periodStats : WINDOW_STATS);
 }

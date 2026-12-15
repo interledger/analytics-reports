@@ -23,7 +23,15 @@ const DATE_FORMAT = new Intl.DateTimeFormat(LOCALE, {
   timeZone: 'UTC',
 });
 
+const TIME_FORMAT = new Intl.DateTimeFormat(LOCALE, {
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+  timeZone: 'UTC',
+});
+
 const isoDate = z.iso.date();
+const isoDateTime = z.iso.datetime();
 
 const count = numeric((value) => value.toLocaleString(LOCALE));
 const date = text((value, path) => {
@@ -33,6 +41,13 @@ const date = text((value, path) => {
   return DATE_FORMAT.format(new Date(`${value}T00:00:00Z`));
 });
 const duration = numeric(durationOf);
+const dateTime = text((value, path) => {
+  if (!isoDateTime.safeParse(value).success) {
+    throw new FormatError(`${path} should be an ISO 8601 time in UTC, got "${value}".`);
+  }
+  const time = new Date(value);
+  return `${DATE_FORMAT.format(time)}, ${TIME_FORMAT.format(time)} UTC`;
+});
 
 const FORMATTERS: Record<string, Formatter> = {
   percentChange: numeric((value) => `${signed(value)}%`),
@@ -44,6 +59,11 @@ const FORMATTERS: Record<string, Formatter> = {
   bounceRatePercent: numeric((value) => `${value.toFixed(1)}%`),
   from: date,
   to: date,
+  collectedAt: dateTime,
+  // Site settings, for the report's note on how to read it.
+  anomalyThresholdPercent: numeric((value) => `${value.toLocaleString(LOCALE)}%`),
+  anomalyThresholdPoints: numeric((value) => `${value.toLocaleString(LOCALE)} pts`),
+  lowVolumeThreshold: count,
 };
 
 export function formatFigure(path: string, value: FigureValue): string {

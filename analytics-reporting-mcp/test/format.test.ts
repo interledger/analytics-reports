@@ -56,6 +56,20 @@ describe('formatFigure', () => {
     expect(formatFigure(path, value)).toBe(expected);
   });
 
+  it('formats the time the figures were collected, in UTC', () => {
+    expect(formatFigure('collectedAt', '2026-12-14T06:30:00.000Z')).toBe(
+      'December 14, 2026, 06:30 UTC',
+    );
+  });
+
+  it.each([
+    ['anomalyThresholdPercent', 20, '20%'],
+    ['anomalyThresholdPoints', 5, '5 pts'],
+    ['lowVolumeThreshold', 1000, '1,000'],
+  ])('formats the site setting %s, %d, as %s', (path, value, expected) => {
+    expect(formatFigure(path, value)).toBe(expected);
+  });
+
   it('refuses a path whose kind it does not know, naming it', () => {
     expect(() => formatFigure('traffic.period.mystery', 1)).toThrow('traffic.period.mystery');
   });
@@ -68,6 +82,10 @@ describe('formatFigure', () => {
     expect(() => formatFigure('traffic.period.visitors', '1234')).toThrow(
       'traffic.period.visitors',
     );
+  });
+
+  it('refuses a collection time that is not ISO 8601, naming the path', () => {
+    expect(() => formatFigure('collectedAt', 'this morning')).toThrow('collectedAt');
   });
 
   it('refuses a date that is not YYYY-MM-DD, naming the path', () => {
