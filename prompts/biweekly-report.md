@@ -28,9 +28,10 @@ explaining a change.
    - Word limits.
 5. Call `renderReport` with `site`, `to` = `period.to` from step 1 (copy
    it; never work out a date yourself), and the sections as `sections`.
-6. If `renderReport` rejects the sections, it lists every problem in them.
-   Fix each one and call it again, at most three calls in all. Never
-   replace a placeholder with a typed number to get past a rejection.
+6. If `renderReport` rejects the sections, its answer starts with "The
+   sections were rejected." and lists every problem in them. Fix each one
+   and call it again, at most three calls in all. Never replace a
+   placeholder with a typed number to get past a rejection.
 7. Post the PDF `renderReport` returns to the Slack channel you were given,
    with one sentence: the site and the two weeks it covers, in words.
 

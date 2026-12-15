@@ -3,6 +3,8 @@ import { checkSitesHaveContext, loadContextCatalog } from './context/catalog.js'
 import { errorMessage } from './errors.js';
 import { createLogger, type Logger } from './logger.js';
 import { loadReportInstructions } from './prompts/instructions.js';
+import { renderPdf } from './render/pdf.js';
+import { DEFAULT_ASSETS_DIRECTORY, loadReportAssets } from './render/template/assets.js';
 import { createServerFactory } from './server.js';
 import { loadSettings, type Settings } from './settings.js';
 import { startHttpServer } from './transports/http.js';
@@ -29,6 +31,8 @@ async function main(): Promise<void> {
   checkSitesHaveContext(catalog, Object.keys(settings.sites), settings.context.directory);
   const reportInstructions = loadReportInstructions(settings.prompts.directory);
   logger.info({ directory: settings.prompts.directory }, 'Prompts loaded');
+  const reportAssets = loadReportAssets();
+  logger.info({ directory: DEFAULT_ASSETS_DIRECTORY }, 'Report assets loaded');
   const factory = createServerFactory({
     version,
     checkUmamiConnection: () => checkUmamiConnection(settings.umami),
@@ -39,6 +43,10 @@ async function main(): Promise<void> {
       now: () => new Date(),
     },
     reportInstructions,
+    renderer: {
+      assets: reportAssets,
+      renderPdf: (html) => renderPdf(html, settings.renderer),
+    },
     logger,
   });
   if (settings.server.transport === 'stdio') {

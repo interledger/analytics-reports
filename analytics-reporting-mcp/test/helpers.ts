@@ -1,3 +1,5 @@
+import { Client } from '@modelcontextprotocol/client';
+import { InMemoryTransport } from '@modelcontextprotocol/server';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -5,7 +7,10 @@ import { Writable } from 'node:stream';
 import { loadContextCatalog } from '../src/context/catalog.js';
 import { createLogger, type Logger } from '../src/logger.js';
 import { collectReportData, type ReportData } from '../src/report/reportData.js';
+import type { RenderedPdf } from '../src/render/pdf.js';
+import { createServerFactory, type ServerDependencies } from '../src/server.js';
 import type { ReportContextSource } from '../src/tools/getReportContext.js';
+import type { ReportRenderer } from '../src/tools/renderReport.js';
 import type { ReportDataSource } from '../src/tools/getReportData.js';
 import type { SitesSettings, UmamiSettings } from '../src/settings.js';
 import type { WebsiteStats, WebsiteStatsFetcher } from '../src/umami/stats.js';
@@ -130,4 +135,34 @@ export function exampleReportData(fetchStats: WebsiteStatsFetcher): Promise<Repo
 export function periodFetcher(periodStats: WebsiteStats): WebsiteStatsFetcher {
   return (_websiteId, range) =>
     Promise.resolve(range.startAt === REPORT_PERIOD_START ? periodStats : WINDOW_STATS);
+}
+
+// The bytes the fake renderer returns, and its page count.
+export const FAKE_PDF = new TextEncoder().encode('%PDF-1.7 fake');
+export const FAKE_PAGE_COUNT = 2;
+
+// A renderer with the page assets but no browser: it records each page it is
+// given and returns FAKE_PDF, or what renderPdf returns.
+export function fakeRenderer(
+  renderPdf: (html: string) => Promise<RenderedPdf> = () =>
+    Promise.resolve({ pdf: FAKE_PDF, pageCount: FAKE_PAGE_COUNT }),
+): ReportRenderer & { pages: string[] } {
+  const pages: string[] = [];
+  return {
+    assets: { css: 'body {}', logoSvg: '<svg></svg>' },
+    renderPdf: (html) => {
+      pages.push(html);
+      return renderPdf(html);
+    },
+    pages,
+  };
+}
+
+// A client connected to a server with the dependencies, in memory.
+export async function connectClient(dependencies: ServerDependencies): Promise<Client> {
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  await createServerFactory(dependencies)().connect(serverTransport);
+  const client = new Client({ name: 'test-client', version: '0.0.0' });
+  await client.connect(clientTransport);
+  return client;
 }

@@ -1,13 +1,13 @@
-import { Client } from '@modelcontextprotocol/client';
-import { InMemoryTransport } from '@modelcontextprotocol/server';
+import type { Client } from '@modelcontextprotocol/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createLogger } from '../src/logger.js';
-import { createServerFactory } from '../src/server.js';
 import type { ReportDataSource } from '../src/tools/getReportData.js';
 import type { UmamiConnectionStatus } from '../src/umami/connection.js';
 import { UmamiRequestError, type WebsiteStatsFetcher } from '../src/umami/stats.js';
 import {
+  connectClient,
   contextSource,
+  fakeRenderer,
   memoryDestination,
   NEWSLETTER,
   NOW,
@@ -33,18 +33,15 @@ async function connectedClient(
 ): Promise<Client> {
   const destination = memoryDestination();
   logLines = destination.lines;
-  const factory = createServerFactory({
+  const client = await connectClient({
     version: VERSION,
     checkUmamiConnection,
     context: contextSource(),
     reportData,
     reportInstructions: REPORT_INSTRUCTIONS,
+    renderer: fakeRenderer(),
     logger: createLogger({ level: 'DEBUG', json: true }, destination),
   });
-  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-  await factory().connect(serverTransport);
-  const client = new Client({ name: 'test-client', version: '0.0.0' });
-  await client.connect(clientTransport);
   clients.push(client);
   return client;
 }
@@ -68,6 +65,7 @@ describe('MCP server', () => {
       'getReportInstructions',
       'getVersion',
       'isUmamiConnected',
+      'renderReport',
     ]);
   });
 
