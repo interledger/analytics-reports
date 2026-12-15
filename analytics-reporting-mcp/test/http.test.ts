@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createServerFactory } from '../src/server.js';
 import type { ServerSettings } from '../src/settings.js';
 import { startHttpServer, type RunningHttpServer } from '../src/transports/http.js';
-import { contextSource, reportDataSource, silentLogger } from './helpers.js';
+import { contextSource, REPORT_INSTRUCTIONS, reportDataSource, silentLogger } from './helpers.js';
 
 const VERSION = { name: 'analytics-reporting-mcp', version: '1.2.3' };
 const LOCAL_SERVER: ServerSettings = {
@@ -21,6 +21,7 @@ async function start(settings: Partial<ServerSettings> = {}): Promise<RunningHtt
     checkUmamiConnection: () => Promise.reject(new Error('not called')),
     context: contextSource(),
     reportData: reportDataSource(),
+    reportInstructions: REPORT_INSTRUCTIONS,
     logger: silentLogger,
   });
   const server = await startHttpServer({ ...LOCAL_SERVER, ...settings }, factory, silentLogger);

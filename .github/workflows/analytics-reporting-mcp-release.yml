@@ -20,6 +20,7 @@ on:
     paths:
       - analytics-reporting-mcp/**
       - context/**
+      - prompts/**
       - .github/workflows/analytics-reporting-mcp-*.yml
   workflow_dispatch:
 
@@ -128,7 +129,9 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: analytics-reporting-mcp
-          build-contexts: context=context
+          build-contexts: |
+            context=context
+            prompts=prompts
           platforms: linux/amd64,linux/arm64
           push: true
           build-args: VERSION=${{ needs.version.outputs.version }}

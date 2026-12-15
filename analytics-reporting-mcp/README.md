@@ -1,6 +1,6 @@
 # analytics-reporting-mcp
 
-An MCP server that pulls the figures of the biweekly report from the Umami API and serves the [context files](../README.md#context-files) that explain them. The agent gives both to Claude, which writes the report's sections. A later tool of this server will fill the PDF template with them (see [How it works](../README.md#how-it-works)).
+An MCP server that pulls the figures of the biweekly report from the Umami API and serves the [context files](../README.md#context-files) that explain them, and the prompt for writing the report. The agent gives all three to Claude, which writes the report's sections. A later tool of this server will fill the PDF template with them (see [How it works](../README.md#how-it-works)).
 
 > **Status:** `getReportData` returns the first section of the report, `traffic` (the period against the 3- and 6-month baselines). The other report sections and the PDF template are not built yet.
 
@@ -11,6 +11,7 @@ An MCP server that pulls the figures of the biweekly report from the Umami API a
 | `isUmamiConnected` | Checks that the Umami API can be reached and accepts the configured API key. Returns `reachable`, `authenticated`, `apiUrl` and a one-line `message`. A failed check is a normal result, not an error. |
 | `getVersion` | Returns the server's `name` and `version`. A released image reports its release version. A local build reports `0.0.0-dev`. |
 | `getReportData` | Takes a `site` (a key of `sites` in the config file, for example `interledger-org`) and an optional `to`, the last day of the period (`YYYY-MM-DD`, UTC, before today; default yesterday). Returns the Umami figures of the report for the 14 days ending on `to`, with the changes against the 3- and 6-month baselines already worked out. See [Report data](#report-data). An unknown site, a period that is not over, or a failed Umami request is an error. |
+| `getReportInstructions` | Takes nothing. Returns the prompt for writing the biweekly report, in Markdown: [`prompts/biweekly-report.md`](../prompts/biweekly-report.md). See [Prompts](#prompts). |
 | `getReportContext` | Takes a `site` (a folder of `context/`, for example `interledger-org`) and a reporting period (`from` and `to`, `YYYY-MM-DD`). Returns the context documents for that report, each with its whole text: the files for every site, the site's own files, and of the dated files (those with `sent_at`, such as newsletter issues) only the ones sent in the period or in the `context.lookbackDays` before it. An unknown site is an error that lists the known sites. |
 
 Every tool only reads. `getReportData` makes 13 requests to `GET /websites/:websiteId/stats`, one for each 2-week window, and fails if any of them fails: a report is never built from part of its data. `isUmamiConnected` reads the current user (`GET /me`) with the API key. Only a reachable Umami that accepts the key answers with a user. The check does not follow redirects, so the key goes only to the configured URL.
@@ -51,13 +52,21 @@ The server reads the folder once, when it starts. It refuses to start if the fol
 
 The image holds the context folder of the commit it was built from, at `/app/context`. A change to the context reaches the server through a new release.
 
+## Prompts
+
+`getReportInstructions` returns [`prompts/biweekly-report.md`](../prompts/biweekly-report.md): the steps of a report run, how to read the figures, the placeholder and no-digit rules, and the sections to send to `renderReport` (planned: the prompt is ready for it, the tool is not built yet). It is site-agnostic. The agent has only MCP tools, no files, so the server serves the prompt.
+
+The server reads the file once, when it starts, and refuses to start without it. The unit tests load the real file, so a missing or renamed prompt fails the checks of its pull request.
+
+The image holds the prompts folder of the commit it was built from, at `/app/prompts`. A change to a prompt reaches the server through a new release.
+
 ## Configuration
 
 The server reads two YAML files when it starts. It refuses to start if either file is missing, has an unknown key or holds a value that is not valid. The error names the bad key, never its value.
 
 | File | Environment variable | Example | What it holds |
 | --- | --- | --- | --- |
-| Config | `CONFIG_FILE` (default `config.yaml`) | [`config.example.yaml`](config.example.yaml) | Logging, transport, listen address, context folder, sites and Umami API URL |
+| Config | `CONFIG_FILE` (default `config.yaml`) | [`config.example.yaml`](config.example.yaml) | Logging, transport, listen address, context and prompts folders, sites and Umami API URL |
 | Secrets | `SECRETS_FILE` (default `secrets.yaml`) | [`secrets.example.yaml`](secrets.example.yaml) | Umami API key |
 
 These two paths are the only environment variables ([`.env.example`](.env.example)). `config.yaml`, `secrets.yaml` and `.env` are gitignored.
@@ -67,6 +76,8 @@ These two paths are the only environment variables ([`.env.example`](.env.exampl
 `sites` lists the sites the reports cover, by the name of their folder in the context folder (for example `interledger-org`). Each has a `websiteId`, the site's website ID in Umami (Settings → Websites), a `lowVolumeThreshold` (default 100), and the anomaly thresholds `anomalyThresholdPercent` (default 20) and `anomalyThresholdPoints` (default 5, for the bounce rate), each above 0. `sites` is required: the server refuses to start without at least one site, or when a site has no folder in the context folder.
 
 `context.directory` is the context folder: `/app/context` by default, the folder in the image. Locally, `../context`. `context.lookbackDays` (default 31) is how many days before a reporting period a dated document still belongs to its report: a newsletter can drive traffic for weeks.
+
+`prompts.directory` is the prompts folder: `/app/prompts` by default, the folder in the image. Locally, `../prompts`.
 
 Logging uses [pino](https://getpino.io). It writes to stderr.
 
@@ -96,7 +107,7 @@ cp secrets.example.yaml secrets.yaml   # then fill in the Umami API key
 npm run dev                            # or: npm run build && npm start
 ```
 
-A `config.yaml` copied before `sites` existed makes the server refuse to start (`sites … is required`). Copy the `sites` block from `config.example.yaml` into it.
+A `config.yaml` copied before `sites` existed makes the server refuse to start (`sites … is required`). Copy the `sites` block from `config.example.yaml` into it. One copied before `prompts` existed fails with `Cannot read the report prompt /app/prompts/biweekly-report.md`: copy the `prompts` block too.
 
 Add it to Claude Code:
 
@@ -119,7 +130,7 @@ claude mcp add analytics-reporting \
 | `npm run test:coverage` | Unit tests with coverage thresholds (CI runs this) |
 | `helm unittest helm/analytics-reporting-mcp` | Chart unit tests (needs the [helm-unittest](https://github.com/helm-unittest/helm-unittest) plugin) |
 | `helm lint helm/analytics-reporting-mcp -f helm/analytics-reporting-mcp/ci/minimal-values.yaml` | Chart lint |
-| `docker build --build-context context=../context -t analytics-reporting-mcp .` | The image, with the context folder |
+| `docker build --build-context context=../context --build-context prompts=../prompts -t analytics-reporting-mcp .` | The image, with the context and prompts folders |
 
 The unit tests never call Umami. They replace `fetch` with a stub, and they run MCP clients against the server in memory and over HTTP.
 
@@ -132,6 +143,7 @@ src/
   server.ts               # Builds an McpServer with every tool and resource
   context/                # Reads the context folder and picks the documents for a report
   resources/              # The context files as MCP resources
+  prompts/                # Reads the report prompt
   logger.ts               # pino logger: readable or JSON lines, to stderr
   version.ts              # Name and version from package.json
   tools/                  # One file per MCP tool
@@ -167,7 +179,7 @@ A release publishes three things with one version, for example `1.4.0`:
 - the chart `oci://ghcr.io/interledger/charts/analytics-reporting-mcp`, with chart version and `appVersion` both `1.4.0`
 - the git tag and GitHub release `analytics-reporting-mcp-v1.4.0`, with release notes
 
-The [release workflow](../.github/workflows/analytics-reporting-mcp-release.yml) runs when a change to `analytics-reporting-mcp/`, to `context/` (or to its workflows) reaches `main`. It runs the same checks as pull requests, then computes the next version from the [conventional commits](https://www.conventionalcommits.org/) that touched these folders since the last release:
+The [release workflow](../.github/workflows/analytics-reporting-mcp-release.yml) runs when a change to `analytics-reporting-mcp/`, `context/` or `prompts/` (or to its workflows) reaches `main`. It runs the same checks as pull requests, then computes the next version from the [conventional commits](https://www.conventionalcommits.org/) that touched these folders since the last release:
 
 | Commits since the last release | Bump |
 | --- | --- |
@@ -175,7 +187,7 @@ The [release workflow](../.github/workflows/analytics-reporting-mcp-release.yml)
 | Any `feat:` | minor |
 | Anything else, including commits without a conventional message | patch |
 
-The first release is `0.1.0`. Commits to other folders of the repository do not count. A change to a context file is usually a `docs:` commit, so it releases a patch.
+The first release is `0.1.0`. Commits to other folders of the repository do not count. A change to a context file is usually a `docs:` commit, so it releases a patch. A prompt change is usually one too, unless it changes what the agent sends (`feat:` or `fix:`).
 
 **Release again:** run the workflow by hand (Actions → *analytics-reporting-mcp release* → *Run workflow*, on `main`). It releases a patch, or the bump the commits ask for if that is larger. Use it after a failed run, or to pick up a new base image.
 
@@ -189,7 +201,7 @@ To see the next version locally: `scripts/next-version.sh auto` (or `patch`). It
 - **YAML files for settings, environment only for their paths:** one place to read every setting, the same files locally and in the cluster (a ConfigMap and a Secret), and the secrets stay out of the config.
 - **One version for image and chart:** the chart's default image tag is its `appVersion`, so a chart version always runs the code it was released with.
 - **git-cliff for versioning:** it reads conventional commits and can limit them to one folder, which this repository needs, because other parts of it will be released on their own. `scripts/next-version.sh` adds the first version and the manual patch release.
-- **The context in the image:** each release carries the context of its commit, so a report can be traced to the exact context it used, and the server needs no access to git at run time. The Docker build context stays `analytics-reporting-mcp/`; the context folder is a second, named build context.
+- **The context and prompts in the image:** each release carries the context and prompts of its commit, so a report can be traced to the exact context and prompt it used, and the server needs no access to git at run time. The prompt ships in the same image as the tools it describes, so a release never pairs a prompt with tools of another version. The Docker build context stays `analytics-reporting-mcp/`; the context and prompts folders are named build contexts.
 - **The `common` library chart** from [interledger/charts](https://github.com/interledger/charts), like other Interledger charts.
 - **Baselines are the average of 2-week blocks**, not a 3- or 6-month window divided by its length. Umami counts a visitor once per window, and a visitor's ID stays the same for a calendar month. Someone who visits in two blocks of the same month is 2 visitors in the blocks but 1 in the whole window, so dividing the whole window undercounts visitors (about 5% on interledger.org in December 2026). Blocks count visitors the same way as the 2-week period, so the comparison is like for like. See the comment at the top of [`src/report/traffic.ts`](src/report/traffic.ts).
 - **The tool works out the changes**, so Claude does no arithmetic and every number in the report traces back to Umami. A change on a count below `lowVolumeThreshold` is `null` and flagged, because a % of a small number is noise.

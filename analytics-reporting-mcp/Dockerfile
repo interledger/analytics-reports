@@ -1,8 +1,9 @@
 # syntax=docker/dockerfile:1
 
-# The context folder of the repository is a named build context, so the image
-# carries the context of its own commit. Build it from the repository root:
-#   docker build --build-context context=context analytics-reporting-mcp
+# The context and prompts folders of the repository are named build contexts,
+# so the image carries the context and prompts of its own commit. Build it from
+# the repository root:
+#   docker build --build-context context=context --build-context prompts=prompts analytics-reporting-mcp
 
 ARG NODE_IMAGE=node:26-alpine
 
@@ -36,6 +37,7 @@ COPY --from=production-dependencies /app/package.json ./
 COPY --from=production-dependencies /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY --from=context . ./context
+COPY --from=prompts . ./prompts
 USER 1337:1337
 EXPOSE 3000
 CMD ["node", "dist/main.js"]

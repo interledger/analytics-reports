@@ -2,9 +2,9 @@
 # Prints the next version of analytics-reporting-mcp, without the tag prefix,
 # or prints nothing when there is nothing to release.
 #
-#   auto   bump from the conventional commits that touch analytics-reporting-mcp/
-#          or context/ since the last release: breaking change major, feat minor, anything
-#          else patch.
+#   auto   bump from the conventional commits that touch analytics-reporting-mcp/,
+#          context/ or prompts/ since the last release: breaking change major, feat
+#          minor, anything else patch.
 #   patch  as auto, but release a patch when no commit touched the folders.
 #
 # Usage: scripts/next-version.sh [auto|patch]

@@ -11,6 +11,7 @@ import {
   memoryDestination,
   NEWSLETTER,
   NOW,
+  REPORT_INSTRUCTIONS,
   reportDataSource,
   WEBSITE_ID,
 } from './helpers.js';
@@ -37,6 +38,7 @@ async function connectedClient(
     checkUmamiConnection,
     context: contextSource(),
     reportData,
+    reportInstructions: REPORT_INSTRUCTIONS,
     logger: createLogger({ level: 'DEBUG', json: true }, destination),
   });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
@@ -63,6 +65,7 @@ describe('MCP server', () => {
     expect(tools.map((tool) => tool.name).sort()).toEqual([
       'getReportContext',
       'getReportData',
+      'getReportInstructions',
       'getVersion',
       'isUmamiConnected',
     ]);
@@ -248,6 +251,13 @@ describe('MCP server', () => {
       arguments: { site: 'example-org', to: '2026-12-13' },
     });
     expect(result.isError).toBe(true);
+  });
+
+  it('answers getReportInstructions with the report prompt', async () => {
+    const client = await connectedClient();
+    const result = await client.callTool({ name: 'getReportInstructions', arguments: {} });
+    expect(result.isError).toBeFalsy();
+    expect(result.content).toEqual([{ type: 'text', text: REPORT_INSTRUCTIONS }]);
   });
 
   it('answers getVersion with the server version', async () => {

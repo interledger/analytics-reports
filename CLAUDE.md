@@ -29,7 +29,7 @@ Decisions so far:
 analytics-reporting-mcp/  # MCP server for Umami data: TypeScript, Dockerfile, Helm chart (helm/)
 .github/workflows/        # analytics-reporting-mcp checks (PRs) and release (main, or by hand)
 config/          # Report-side settings per site (branding, recipients), if they land here. Not built.
-prompts/         # AI prompts and report templates
+prompts/         # AI prompts, shipped in the MCP image (biweekly-report.md via getReportInstructions)
 context/
   umami.md                       # General: how Umami counts visitors, known data gaps
   interledger-org/
