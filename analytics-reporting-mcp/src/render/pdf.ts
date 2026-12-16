@@ -4,6 +4,8 @@
 // request is blocked. Its fonts are data URLs, which Chromium reads without a
 // request.
 
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import puppeteer, { type Browser } from 'puppeteer-core';
 import { errorMessage } from '../errors.js';
 import type { RendererSettings } from '../settings.js';
@@ -16,6 +18,11 @@ import type { RendererSettings } from '../settings.js';
 // shared memory in /tmp, next to its profile, not in /dev/shm (64Mi in a
 // Kubernetes pod). The chart mounts a writable /tmp for both.
 const BROWSER_ARGS = ['--no-sandbox'];
+// Chromium's crash handler keeps its database under XDG_CONFIG_HOME, or
+// $HOME/.config. The image's user has no home (HOME is /) and the root
+// filesystem is read-only, so without these the crash handler stops with
+// "--database is required" and the browser with it.
+const BROWSER_HOME = join(tmpdir(), 'chromium');
 // A page object in the PDF; /Type /Pages is the page tree, not a page.
 const PAGE_OBJECT = /\/Type\s*\/Page(?![a-zA-Z])/g;
 
@@ -37,6 +44,7 @@ export async function launchBrowser(browserPath: string, timeoutMs: number): Pro
       headless: true,
       args: BROWSER_ARGS,
       timeout: timeoutMs,
+      env: { ...process.env, XDG_CONFIG_HOME: BROWSER_HOME, XDG_CACHE_HOME: BROWSER_HOME },
     });
   } catch (error) {
     throw new PdfRenderError(`Cannot start the browser at ${browserPath}: ${errorMessage(error)}`);
