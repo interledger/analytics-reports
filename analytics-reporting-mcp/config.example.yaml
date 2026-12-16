@@ -38,11 +38,23 @@ prompts:
   # at /app/prompts, the default.
   directory: ../prompts
 
+renderer:
+  # The Chrome or Chromium binary that prints the report PDF (renderReport).
+  # The image has Chromium at /usr/bin/chromium, the default. Locally, your own:
+  #   macOS: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+  #   Linux: /usr/bin/google-chrome or /usr/bin/chromium
+  browserPath: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+  # How long one render may take, start to finish, before it fails.
+  timeoutMs: 30000
+
 # The sites the reports cover. Required: the server refuses to start without
 # at least one. Each key must match a folder of the context folder
 # (context/<site>/), or the server refuses to start.
 sites:
   interledger-org:
+    # The site's name in the report, such as interledger.org. Optional: without
+    # it, the report shows the site key.
+    displayName: interledger.org
     # The site's website ID in Umami (Settings → Websites). It belongs to the
     # Umami instance in umami.apiUrl: another Umami gives the site another ID.
     websiteId: 50d81dd1-bd02-4f82-8a55-34a09ccbbbd9

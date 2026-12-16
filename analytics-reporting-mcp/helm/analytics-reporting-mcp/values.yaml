@@ -21,6 +21,8 @@ config:
   # folder. The website IDs belong to the Umami at umami.apiUrl.
   sites:
     interledger-org:
+      # The site's name in the report. Optional: without it, the site key.
+      displayName: interledger.org
       websiteId: 50d81dd1-bd02-4f82-8a55-34a09ccbbbd9
       # Below this many visits, the report flags low volume instead of a % change.
       lowVolumeThreshold: 100
@@ -77,15 +79,19 @@ app:
     httpGet:
       path: /healthz
       port: http
+  # renderReport starts Chromium for each PDF, and memory rises during a render
+  # (about 180Mi in all for a two-page report, measured in the image). The
+  # request covers the idle server, so the pod schedules easily; the limit
+  # leaves room for longer reports and Chromium's spikes.
   resources:
     requests:
       cpu: 50m
-      memory: 128Mi
-    limits:
       memory: 256Mi
+    limits:
+      memory: 1Gi
   # Added after NODE_ENV, CONFIG_FILE and SECRETS_FILE.
   env: []
-  # Added after the config and secrets mounts.
+  # Added after the config, secrets and /tmp mounts.
   volumeMounts: []
   volumes: []
   serviceAccount: {}

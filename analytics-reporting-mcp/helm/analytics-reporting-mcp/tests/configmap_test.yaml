@@ -26,6 +26,7 @@ tests:
               interledger-org:
                 anomalyThresholdPercent: 20
                 anomalyThresholdPoints: 5
+                displayName: interledger.org
                 lowVolumeThreshold: 100
                 websiteId: 50d81dd1-bd02-4f82-8a55-34a09ccbbbd9
             umami:

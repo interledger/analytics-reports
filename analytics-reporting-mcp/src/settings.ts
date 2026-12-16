@@ -13,6 +13,10 @@ const DEFAULT_UMAMI_TIMEOUT_MS = 10_000;
 const DEFAULT_CONTEXT_DIRECTORY = '/app/context';
 // Where the image holds the repository's prompts folder. See the Dockerfile.
 const DEFAULT_PROMPTS_DIRECTORY = '/app/prompts';
+// Where the image's Chromium is (Alpine's chromium package). See the Dockerfile.
+const DEFAULT_BROWSER_PATH = '/usr/bin/chromium';
+// Rendering one report takes a few seconds; this leaves room on a busy node.
+const DEFAULT_RENDER_TIMEOUT_MS = 30_000;
 // A newsletter can still drive traffic weeks after it is sent.
 const DEFAULT_CONTEXT_LOOKBACK_DAYS = 31;
 const MAX_CONTEXT_LOOKBACK_DAYS = 366;
@@ -81,8 +85,17 @@ const promptsSchema = z
   })
   .strict();
 
+const rendererSchema = z
+  .object({
+    browserPath: z.string().min(1).default(DEFAULT_BROWSER_PATH),
+    timeoutMs: z.number().int().positive().max(MAX_TIMEOUT_MS).default(DEFAULT_RENDER_TIMEOUT_MS),
+  })
+  .strict();
+
 const siteSchema = z
   .object({
+    // The name readers see, such as interledger.org. Without it, the site key.
+    displayName: z.string().trim().min(1).optional(),
     websiteId: z.uuid(),
     lowVolumeThreshold: z.number().int().min(0).default(DEFAULT_LOW_VOLUME_THRESHOLD),
     anomalyThresholdPercent: z.number().positive().default(DEFAULT_ANOMALY_THRESHOLD_PERCENT),
@@ -111,6 +124,7 @@ const configFileSchema = z
     server: serverSchema.prefault({}),
     context: contextSchema.prefault({}),
     prompts: promptsSchema.prefault({}),
+    renderer: rendererSchema.prefault({}),
     sites: sitesSchema,
     umami: z
       .object({
@@ -142,6 +156,8 @@ export type ContextSettings = ConfigFile['context'];
 
 export type PromptsSettings = ConfigFile['prompts'];
 
+export type RendererSettings = ConfigFile['renderer'];
+
 export type SiteSettings = z.infer<typeof siteSchema>;
 
 /** The configured sites, by site key. */
@@ -158,6 +174,7 @@ export interface Settings {
   server: ServerSettings;
   context: ContextSettings;
   prompts: PromptsSettings;
+  renderer: RendererSettings;
   sites: SitesSettings;
   umami: UmamiSettings;
 }
@@ -175,6 +192,7 @@ export function loadSettings(environment: NodeJS.ProcessEnv = process.env): Sett
     server: config.server,
     context: config.context,
     prompts: config.prompts,
+    renderer: config.renderer,
     sites: config.sites,
     umami: {
       apiUrl: config.umami.apiUrl,

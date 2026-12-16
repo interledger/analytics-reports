@@ -6,6 +6,7 @@ import { registerGetReportData, type ReportDataSource } from './tools/getReportD
 import { registerGetReportInstructions } from './tools/getReportInstructions.js';
 import { registerGetVersion } from './tools/getVersion.js';
 import { registerIsUmamiConnected, type UmamiConnectionCheck } from './tools/isUmamiConnected.js';
+import { registerRenderReport, type ReportRenderer } from './tools/renderReport.js';
 import type { ServerVersion } from './version.js';
 
 export interface ServerDependencies {
@@ -15,6 +16,8 @@ export interface ServerDependencies {
   reportData: ReportDataSource;
   /** The report prompt, in Markdown, read at start-up. */
   reportInstructions: string;
+  /** The report page's assets and the PDF printer. */
+  renderer: ReportRenderer;
   logger: Logger;
 }
 
@@ -30,6 +33,7 @@ function createMcpServer({
   context,
   reportData,
   reportInstructions,
+  renderer,
   logger,
 }: ServerDependencies): McpServer {
   const server = new McpServer({ name: version.name, version: version.version });
@@ -38,6 +42,7 @@ function createMcpServer({
   registerGetReportContext(server, context, logger);
   registerGetReportData(server, reportData, logger);
   registerGetReportInstructions(server, reportInstructions, logger);
+  registerRenderReport(server, { reportData, context, renderer, version }, logger);
   registerContextResources(server, context.catalog, logger);
   return server;
 }

@@ -3,7 +3,13 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createServerFactory } from '../src/server.js';
 import type { ServerSettings } from '../src/settings.js';
 import { startHttpServer, type RunningHttpServer } from '../src/transports/http.js';
-import { contextSource, REPORT_INSTRUCTIONS, reportDataSource, silentLogger } from './helpers.js';
+import {
+  contextSource,
+  fakeRenderer,
+  REPORT_INSTRUCTIONS,
+  reportDataSource,
+  silentLogger,
+} from './helpers.js';
 
 const VERSION = { name: 'analytics-reporting-mcp', version: '1.2.3' };
 const LOCAL_SERVER: ServerSettings = {
@@ -22,6 +28,7 @@ async function start(settings: Partial<ServerSettings> = {}): Promise<RunningHtt
     context: contextSource(),
     reportData: reportDataSource(),
     reportInstructions: REPORT_INSTRUCTIONS,
+    renderer: fakeRenderer(),
     logger: silentLogger,
   });
   const server = await startHttpServer({ ...LOCAL_SERVER, ...settings }, factory, silentLogger);

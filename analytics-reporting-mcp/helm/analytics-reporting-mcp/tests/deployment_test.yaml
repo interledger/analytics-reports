@@ -84,10 +84,10 @@ tests:
           path: spec.template.spec.containers[0].env[3]
           value: { name: EXTRA, value: '1' }
       - equal:
-          path: spec.template.spec.containers[0].volumeMounts[2]
+          path: spec.template.spec.containers[0].volumeMounts[3]
           value: { name: extra, mountPath: /extra }
       - equal:
-          path: spec.template.spec.volumes[2]
+          path: spec.template.spec.volumes[3]
           value: { name: extra, emptyDir: {} }
 
   - it: mounts secretsExternal
@@ -117,6 +117,15 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].securityContext.runAsUser
           value: 1337
+
+  - it: gives Chromium a writable /tmp on the read-only filesystem
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content: { name: tmp, mountPath: /tmp }
+      - contains:
+          path: spec.template.spec.volumes
+          content: { name: tmp, emptyDir: { sizeLimit: 256Mi } }
 
   - it: renders nothing when disabled
     set:

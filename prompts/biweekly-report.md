@@ -28,11 +28,13 @@ explaining a change.
    - Word limits.
 5. Call `renderReport` with `site`, `to` = `period.to` from step 1 (copy
    it; never work out a date yourself), and the sections as `sections`.
-6. If `renderReport` rejects the sections, it lists every problem in them.
-   Fix each one and call it again, at most three calls in all. Never
-   replace a placeholder with a typed number to get past a rejection.
+6. If `renderReport` rejects the sections, its answer starts with "The
+   sections were rejected." and lists every problem in them. Fix each one
+   and call it again, at most three calls in all. Never replace a
+   placeholder with a typed number to get past a rejection.
 7. Post the PDF `renderReport` returns to the Slack channel you were given,
-   with one sentence: the site and the two weeks it covers, in words.
+   with one sentence: the site, by its `siteName` from step 1, and the two
+   weeks it covers, in words.
 
 **When a step fails**, post no report. A report built from missing or
 unchecked data misleads the people who act on it.
@@ -115,31 +117,14 @@ digit can't be checked against the data, so the server rejects it.
 
 ## Sections
 
-Pass the sections to `renderReport` as `sections`, in this shape:
+Pass the sections to `renderReport` as `sections`. Its input schema gives
+the shape, the number of bullets and the word limits. What goes in each:
 
-```json
-{
-  "summary": ["…", "…"],
-  "anomalies": [
-    { "metric": "visitors", "explanation": "…", "contextPaths": ["<path>"] }
-  ],
-  "trafficNote": "…"
-}
-```
-
-- **`summary`**: two to four bullets, at most twenty-five words each. The
-  most important things a reader should know about the two weeks, flagged
-  metrics first. If nothing is flagged, say traffic was in line with a
-  typical two weeks.
-- **`anomalies`**: one entry per flagged metric, no more and no fewer.
-  - `metric` is the key in `traffic.changes`: `visitors`, `visits`,
-    `pageviews`, `bounceRatePercent` or `avgVisitDurationSeconds`.
-  - `explanation`: at most sixty words. What changed, against both
-    baselines, and what it coincides with.
-  - `contextPaths` (optional): the `path` of each document from
-    `getReportContext` the explanation relies on.
-  - No flagged metric: an empty list.
-- **`trafficNote`**: one to three sentences, at most sixty words in all.
-  Anything a reader needs to read the figures fairly: low volume, a data
-  gap in the period, a baseline with empty blocks. If there is nothing to
-  add, say the figures need no caveat this time.
+- **`summary`**: the most important things a reader should know about the
+  two weeks, flagged metrics first. If nothing is flagged, say traffic was
+  in line with a typical two weeks.
+- **`anomalies`**: one entry per flagged metric. Say what changed against
+  both baselines and what it coincides with (see **Explaining a change**).
+- **`trafficNote`**: anything a reader needs to read the figures fairly:
+  low volume, a data gap in the period, a baseline with empty blocks. If
+  there is nothing to add, say the figures need no caveat this time.

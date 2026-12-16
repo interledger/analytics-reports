@@ -19,7 +19,7 @@ This project automates that work. It pulls data from Umami, uses AI to analyse i
 **F.A.B** (Frontend Assistant Bot) is the agent in Slack. Anyone can talk to it in `#no-more-manualytics`. F.A.B is a [Hermes Agent](https://github.com/NousResearch/hermes-agent) with several profiles, one for each job. The `analyticsbot` profile answers in `#no-more-manualytics` and uses two MCP servers:
 
 - **Umami MCP:** Umami's official MCP server. It gives direct, read-only access to the Umami data, to answer questions in the channel.
-- **`analytics-reporting-mcp`:** this repo's MCP server. It serves the prompt for writing the report (`getReportInstructions`), returns the report's figures (`getReportData`), serves the [context files](#context-files) (`getReportContext`), and will generate the **PDF** report from a predefined template.
+- **`analytics-reporting-mcp`:** this repo's MCP server. It serves the prompt for writing the report (`getReportInstructions`), returns the report's figures (`getReportData`), serves the [context files](#context-files) (`getReportContext`), and renders the **PDF** report from a predefined template (`renderReport`).
 
 ```mermaid
 flowchart LR
@@ -54,7 +54,7 @@ flowchart LR
 - **Questions:** anyone in `#no-more-manualytics` can ask F.A.B about the analytics. It answers with the Umami MCP.
 - **Scope:** the `analyticsbot` profile has no file, web search, browser or terminal tools. It can only use its two MCP servers. It only reads analytics, and cannot change Umami.
 
-> _TBD:_ `getReportInstructions`, `getReportData` and `getReportContext` exist; `renderReport` (the PDF) is planned. The profile doesn't use `analytics-reporting-mcp` yet: today it uses only the Umami MCP.
+> _TBD:_ `getReportInstructions`, `getReportData`, `getReportContext` and `renderReport` exist. The profile doesn't use `analytics-reporting-mcp` yet: today it uses only the Umami MCP. See [Hermes cron job](#hermes-cron-job) for the job to set up.
 
 ## What the report covers
 
@@ -78,11 +78,22 @@ Each scheduled report follows these steps. See [Architecture](#architecture) for
 1. **Schedule:** a Hermes cron job tells F.A.B to generate a predefined report.
 2. **Collect:** F.A.B calls `getReportInstructions` for the steps and rules of the report, then `getReportData` on `analytics-reporting-mcp`, which reads the figures from the Umami API: the 2-week period against the 3- and 6-month baselines, with the changes already worked out.
 3. **Analyse:** F.A.B calls `getReportContext` for the site and period. The LLM writes the report's sections from the figures and the context, as structured data (JSON): prose, plus references to figures by their path in the `getReportData` output (for example `traffic.changes.visitors.threeMonths`). It never types a number itself.
-4. **Check:** every figure reference in the sections must exist in the `getReportData` output.
-5. **Write up:** the LLM passes the sections to a tool of `analytics-reporting-mcp` (planned: `renderReport`), which checks the references, takes the numbers from the data and fills the predefined **PDF** template. A rejected input goes back to the LLM, which fixes it in the same run.
+4. **Check:** the LLM passes the sections to `renderReport` with the same site and last day. It fetches the figures again from Umami and checks every figure reference against them: each must lead to a value that is not `null`, the text holds no typed digit, and every flagged metric, and only those, is explained. A rejection lists every problem and goes back to the LLM, which fixes it in the same run (at most three calls).
+5. **Write up:** `renderReport` fills the predefined template with the sections and the numbers from the data, prints it as a tagged **PDF** with Chromium, and returns it.
 6. **Deliver:** F.A.B posts the PDF to the configured Slack channel, where anyone can follow it.
 
-> _TBD:_ can Hermes upload a file from an MCP tool result to Slack? If not, `analytics-reporting-mcp` would post the PDF itself, with its own Slack token. Test this before building `renderReport`.
+> _TBD:_ `renderReport` returns the PDF as an embedded resource in the tool result. Confirm on the first run that Hermes uploads it to Slack.
+
+### Hermes cron job
+
+The cron job's prompt names the site and the channel; everything else comes from `getReportInstructions`. For the owner of the F.A.B Hermes Agent, the job of the `analyticsbot` profile:
+
+```text
+Write the biweekly traffic report for the site interledger-org and post it to #no-more-manualytics.
+Start by calling getReportInstructions on analytics-reporting-mcp, then follow those instructions exactly.
+```
+
+> _TBD:_ the schedule. `getReportData` covers the 14 days ending yesterday, so a run on a Monday reports two full weeks, Monday to Sunday.
 
 The datasets and the report templates live in this repo, in `analytics-reporting-mcp`, so changes to them are version-controlled and reviewed like any other code.
 
@@ -155,11 +166,12 @@ analytics-reports/
 
 ### Analytics reporting MCP server
 
-[`analytics-reporting-mcp/`](analytics-reporting-mcp/) is a TypeScript MCP server that pulls the report's figures from the Umami API and will generate the PDF report from a predefined template. Today it has five tools:
+[`analytics-reporting-mcp/`](analytics-reporting-mcp/) is a TypeScript MCP server that pulls the report's figures from the Umami API and renders the PDF report from a predefined template. It has six tools:
 
 - **`getReportInstructions`:** the prompt for writing the biweekly report
 - **`getReportData`:** the figures of the biweekly report for a site (so far its `traffic` section)
 - **`getReportContext`:** the context files for a site and reporting period
+- **`renderReport`:** checks the report's sections against the figures and returns the report as a PDF
 - **`isUmamiConnected`:** checks that Umami can be reached and accepts the credentials
 - **`getVersion`:** the server version
 

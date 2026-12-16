@@ -1,8 +1,8 @@
 # analytics-reporting-mcp
 
-An MCP server that pulls the figures of the biweekly report from the Umami API and serves the [context files](../README.md#context-files) that explain them, and the prompt for writing the report. The agent gives all three to Claude, which writes the report's sections. A later tool of this server will fill the PDF template with them (see [How it works](../README.md#how-it-works)).
+An MCP server that pulls the figures of the biweekly report from the Umami API and serves the [context files](../README.md#context-files) that explain them, and the prompt for writing the report. The agent gives all three to Claude, which writes the report's sections. `renderReport` then fills the PDF template with them and returns the PDF (see [How it works](../README.md#how-it-works)).
 
-> **Status:** `getReportData` returns the first section of the report, `traffic` (the period against the 3- and 6-month baselines). The other report sections and the PDF template are not built yet.
+> **Status:** the report covers its first section, `traffic` (the period against the 3- and 6-month baselines), end to end: figures, prompt, checks and PDF. The other report sections are not built yet.
 
 ## Tools
 
@@ -12,9 +12,10 @@ An MCP server that pulls the figures of the biweekly report from the Umami API a
 | `getVersion` | Returns the server's `name` and `version`. A released image reports its release version. A local build reports `0.0.0-dev`. |
 | `getReportData` | Takes a `site` (a key of `sites` in the config file, for example `interledger-org`) and an optional `to`, the last day of the period (`YYYY-MM-DD`, UTC, before today; default yesterday). Returns the Umami figures of the report for the 14 days ending on `to`, with the changes against the 3- and 6-month baselines already worked out. See [Report data](#report-data). An unknown site, a period that is not over, or a failed Umami request is an error. |
 | `getReportInstructions` | Takes nothing. Returns the prompt for writing the biweekly report, in Markdown: [`prompts/biweekly-report.md`](../prompts/biweekly-report.md). See [Prompts](#prompts). |
+| `renderReport` | Takes a `site`, `to` (required: copy `period.to` from `getReportData`) and the `sections` Claude wrote. Fetches the figures again, checks the sections against them, and returns the report as a tagged PDF: an embedded resource `report:///<site>/<to>.pdf` (`application/pdf`), plus a line with the file name and page count. See [Report PDF](#report-pdf). |
 | `getReportContext` | Takes a `site` (a folder of `context/`, for example `interledger-org`) and a reporting period (`from` and `to`, `YYYY-MM-DD`). Returns the context documents for that report, each with its whole text: the files for every site, the site's own files, and of the dated files (those with `sent_at`, such as newsletter issues) only the ones sent in the period or in the `context.lookbackDays` before it. An unknown site is an error that lists the known sites. |
 
-Every tool only reads. `getReportData` makes 13 requests to `GET /websites/:websiteId/stats`, one for each 2-week window, and fails if any of them fails: a report is never built from part of its data. `isUmamiConnected` reads the current user (`GET /me`) with the API key. Only a reachable Umami that accepts the key answers with a user. The check does not follow redirects, so the key goes only to the configured URL.
+Every tool only reads. `getReportData` and `renderReport` each make 13 requests to `GET /websites/:websiteId/stats`, one for each 2-week window, and fails if any of them fails: a report is never built from part of its data. `isUmamiConnected` reads the current user (`GET /me`) with the API key. Only a reachable Umami that accepts the key answers with a user. The check does not follow redirects, so the key goes only to the configured URL.
 
 ## Report data
 
@@ -24,8 +25,9 @@ Every tool only reads. `getReportData` makes 13 requests to `GET /websites/:webs
 
 | Path | Meaning |
 | --- | --- |
-| `site`, `websiteId` | The site and its website ID in Umami |
-| `collectedAt` | When the figures were requested from Umami, ISO 8601 in UTC. Umami can still revise a past period slightly. The planned `renderReport` tool fetches the same closed days again (same `site` and `to`) and checks the references against that fetch |
+| `site`, `websiteId` | The site key and its website ID in Umami |
+| `siteName` | The site's name for readers, such as `interledger.org`: its `displayName`, or the site key without one. The PDF and the Slack message use it |
+| `collectedAt` | When the figures were requested from Umami, ISO 8601 in UTC. Umami can still revise a past period slightly. `renderReport` fetches the same closed days again (same `site` and `to`) and checks the references against that fetch |
 | `period.from`, `period.to` | The 14 days of the report |
 | `baselines.threeMonths`, `baselines.sixMonths` | `from`, `to` and `blockCount` of each baseline |
 | `notes` | How to read the figures (visitor estimates, monthly visitor ID) |
@@ -44,6 +46,30 @@ Each stats request is retried once, after 1 s, on a server error, timeout or net
 
 Windows before 2026-09-02 come from the old interledger.org site. Totals can be compared across that date; paths and events can't (see `context/interledger-org/intorg-analytics-guide.md`). Known gaps in the Umami data, and when each site's tracking began, are listed in [`context/umami.md`](../context/umami.md). Umami returns zeros for days before tracking began, and the baselines average them in.
 
+## Report PDF
+
+Claude never sends a number. It sends `renderReport` three text sections, with each figure as a placeholder: its path in the `getReportData` output in double braces, such as `{{traffic.changes.visitors.threeMonths.percentChange}}`. The tool's input schema describes the contract, so the agent sees it with the tool.
+
+| Section | What it holds |
+| --- | --- |
+| `summary` | 2 to 4 bullets, at most 25 words each |
+| `anomalies` | One entry per flagged metric, none for the others: `metric` (a key of `traffic.changes`), an `explanation` of at most 60 words, and optional `contextPaths` (the paths of the `getReportContext` documents it relies on) |
+| `trafficNote` | 1 to 3 sentences, at most 60 words: what a reader needs to read the figures fairly |
+
+`renderReport` fetches the figures again, then checks the sections against them ([`src/render/figureReferences.ts`](src/render/figureReferences.ts)). It rejects:
+
+- a placeholder whose path is not in the data, leads to an object or to `null` (low volume, no baseline), or to a value the report cannot show
+- a digit or a brace outside a placeholder: a typed number cannot be checked
+- an anomaly entry for a metric that is not flagged, a flagged metric with no entry, or two entries for one metric
+- a `contextPaths` entry that `getReportContext` does not return for the site and period
+- a summary of fewer than 2 or more than 4 bullets, an empty text, or a text over its word limit (a placeholder counts as one word)
+
+A rejection is an error whose text starts with `The sections were rejected.` and lists every problem, so the agent can fix them all and call again. Any other error (an unknown site, a period that is not over, a failed Umami request, a failed render) has another opening: the prompt tells the agent to stop on it and post no report.
+
+The page is HTML built by typed functions ([`src/render/template/`](src/render/template/)): an `html` tag escapes every value, so the LLM's text can never become markup. The template formats every figure from its path (`+12.3%`, `−4.0%`, `+1.2 pts`, `1,234`, `1m 23s`, `December 1, 2026`). The page has a summary, a tile per metric (each change with ▲/▼ **and** its sign, and a *Low volume* or *Unusual change* badge), the unusual changes, a chart of visitors per two weeks, a comparison table, the note, a fixed *How to read this report* text that states the flagging rule with the site's thresholds, and the notes on the figures.
+
+Headless Chromium prints the page to A4 ([`src/render/pdf.ts`](src/render/pdf.ts)). The PDF is tagged, with an outline from the headings and the page's reading order; the chart is an image with a description that gives every value. Each render starts its own browser and closes it afterwards, whatever happens. The page runs no JavaScript and every network request is blocked: the stylesheet, the Poppins fonts and the logo in [`assets/`](assets/) are inlined, and the server reads them once, when it starts. A render that takes longer than `renderer.timeoutMs` fails.
+
 ## Resources
 
 Each Markdown file of the repository's [`context/`](../context/) folder is a resource, so a client can list and read the context without a tool call. The URI is the file's path, for example `context:///interledger-org/intorg-analytics-guide.md`. The resource's title is the frontmatter `title`, else the first `#` heading. Its description is the frontmatter `description`, else the first line of prose.
@@ -54,7 +80,7 @@ The image holds the context folder of the commit it was built from, at `/app/con
 
 ## Prompts
 
-`getReportInstructions` returns [`prompts/biweekly-report.md`](../prompts/biweekly-report.md): the steps of a report run, how to read the figures, the placeholder and no-digit rules, and the sections to send to `renderReport` (planned: the prompt is ready for it, the tool is not built yet). It is site-agnostic. The agent has only MCP tools, no files, so the server serves the prompt.
+`getReportInstructions` returns [`prompts/biweekly-report.md`](../prompts/biweekly-report.md): the steps of a report run, how to read the figures, the placeholder and no-digit rules, and what goes in the sections it sends to `renderReport`. It is site-agnostic. The agent has only MCP tools, no files, so the server serves the prompt.
 
 The server reads the file once, when it starts, and refuses to start without it. The unit tests load the real file, so a missing or renamed prompt fails the checks of its pull request.
 
@@ -66,18 +92,20 @@ The server reads two YAML files when it starts. It refuses to start if either fi
 
 | File | Environment variable | Example | What it holds |
 | --- | --- | --- | --- |
-| Config | `CONFIG_FILE` (default `config.yaml`) | [`config.example.yaml`](config.example.yaml) | Logging, transport, listen address, context and prompts folders, sites and Umami API URL |
+| Config | `CONFIG_FILE` (default `config.yaml`) | [`config.example.yaml`](config.example.yaml) | Logging, transport, listen address, context and prompts folders, PDF renderer, sites and Umami API URL |
 | Secrets | `SECRETS_FILE` (default `secrets.yaml`) | [`secrets.example.yaml`](secrets.example.yaml) | Umami API key |
 
-These two paths are the only environment variables ([`.env.example`](.env.example)). `config.yaml`, `secrets.yaml` and `.env` are gitignored.
+These two paths are the only environment variables the server reads ([`.env.example`](.env.example)). The tests also read `BROWSER_PATH` (see [Test](#test)). `config.yaml`, `secrets.yaml` and `.env` are gitignored.
 
 `umami.apiUrl` must use `https`. Plain `http` is allowed only for `localhost`, `127.0.0.1` and `[::1]`, because the API key is sent to this URL. It must not hold credentials (`user:password@`). If Umami answers with a redirect, set `apiUrl` to the final URL.
 
-`sites` lists the sites the reports cover, by the name of their folder in the context folder (for example `interledger-org`). Each has a `websiteId`, the site's website ID in Umami (Settings → Websites), a `lowVolumeThreshold` (default 100), and the anomaly thresholds `anomalyThresholdPercent` (default 20) and `anomalyThresholdPoints` (default 5, for the bounce rate), each above 0. `sites` is required: the server refuses to start without at least one site, or when a site has no folder in the context folder.
+`sites` lists the sites the reports cover, by the name of their folder in the context folder (for example `interledger-org`). Each has a `websiteId`, the site's website ID in Umami (Settings → Websites), an optional `displayName` that the report shows (for example `interledger.org`; without it, the site key), a `lowVolumeThreshold` (default 100), and the anomaly thresholds `anomalyThresholdPercent` (default 20) and `anomalyThresholdPoints` (default 5, for the bounce rate), each above 0. `sites` is required: the server refuses to start without at least one site, or when a site has no folder in the context folder.
 
 `context.directory` is the context folder: `/app/context` by default, the folder in the image. Locally, `../context`. `context.lookbackDays` (default 31) is how many days before a reporting period a dated document still belongs to its report: a newsletter can drive traffic for weeks.
 
 `prompts.directory` is the prompts folder: `/app/prompts` by default, the folder in the image. Locally, `../prompts`.
+
+`renderer.browserPath` is the Chrome or Chromium binary that prints the PDF: `/usr/bin/chromium` by default, the one in the image. Locally, your own Chrome (see `config.example.yaml`). `renderer.timeoutMs` (default 30000) is how long one render may take.
 
 Logging uses [pino](https://getpino.io). It writes to stderr.
 
@@ -107,7 +135,7 @@ cp secrets.example.yaml secrets.yaml   # then fill in the Umami API key
 npm run dev                            # or: npm run build && npm start
 ```
 
-A `config.yaml` copied before `sites` existed makes the server refuse to start (`sites … is required`). Copy the `sites` block from `config.example.yaml` into it. One copied before `prompts` existed fails with `Cannot read the report prompt /app/prompts/biweekly-report.md`: copy the `prompts` block too.
+A `config.yaml` copied before `sites` existed makes the server refuse to start (`sites … is required`). Copy the `sites` block from `config.example.yaml` into it. One copied before `prompts` existed fails with `Cannot read the report prompt /app/prompts/biweekly-report.md`: copy the `prompts` block too. One copied before `renderer` existed starts, but `renderReport` fails with `Cannot start the browser at /usr/bin/chromium`: copy the `renderer` block and set `browserPath` to your Chrome.
 
 Add it to Claude Code:
 
@@ -128,11 +156,36 @@ claude mcp add analytics-reporting \
 | --- | --- |
 | `npm run check` | Type check, lint, format check and unit tests |
 | `npm run test:coverage` | Unit tests with coverage thresholds (CI runs this) |
+| `docker run --rm --memory=1g …` | See [Check the image](#check-the-image) |
 | `helm unittest helm/analytics-reporting-mcp` | Chart unit tests (needs the [helm-unittest](https://github.com/helm-unittest/helm-unittest) plugin) |
 | `helm lint helm/analytics-reporting-mcp -f helm/analytics-reporting-mcp/ci/minimal-values.yaml` | Chart lint |
 | `docker build --build-context context=../context --build-context prompts=../prompts -t analytics-reporting-mcp .` | The image, with the context and prompts folders |
 
 The unit tests never call Umami. They replace `fetch` with a stub, and they run MCP clients against the server in memory and over HTTP.
+
+The PDF tests ([`test/pdf.test.ts`](test/pdf.test.ts)) drive a real browser, so the unit tests need `BROWSER_PATH`, the path of a Chrome or Chromium binary. Without it they fail and say how to set it; they never skip. CI sets it to the Chrome of `ubuntu-latest`. Locally, on macOS:
+
+```bash
+BROWSER_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" npm run check
+```
+
+Tool tests replace the browser with a fake, so only `pdf.test.ts` starts one.
+
+### Check the image
+
+The unit tests use your Chrome; the image uses Alpine's Chromium. To check that the image prints a PDF the way the chart runs it, build it, then render a page with its assets in a container limited to 1 GiB, with a read-only filesystem and a writable `/tmp` only, like the chart's `readOnlyRootFilesystem` and its `/tmp` volume:
+
+```bash
+docker build --build-context context=../context --build-context prompts=../prompts -t analytics-reporting-mcp .
+docker run --rm --memory=1g --read-only --tmpfs /tmp --entrypoint node analytics-reporting-mcp --input-type=module -e "
+  const { loadReportAssets } = await import('/app/dist/render/template/assets.js');
+  const { renderPdf } = await import('/app/dist/render/pdf.js');
+  const { css } = loadReportAssets();
+  const page = '<!DOCTYPE html><html lang=en><head><title>Check</title><style>' + css + '</style></head><body><h1>Check ▲ ▼</h1></body></html>';
+  const { pdf, pageCount } = await renderPdf(page, { browserPath: '/usr/bin/chromium', timeoutMs: 30000 });
+  console.log('PDF', pdf.length, 'bytes,', pageCount, 'page');
+"
+```
 
 ## Code layout
 
@@ -148,10 +201,13 @@ src/
   version.ts              # Name and version from package.json
   tools/                  # One file per MCP tool
   report/                 # The report data: windows, one module per section, the whole output
+  render/                 # Sections schema, figure check, value formats, PDF printing
+  render/template/        # The HTML page, charts, the escaping html tag, the asset loader
   umami/client.ts         # Requests to the Umami API, and errors that never show the API key
   umami/connection.ts     # The Umami connection check
   umami/stats.ts          # GET /websites/:id/stats for one time range
   transports/http.ts      # Streamable HTTP server, /mcp and /healthz
+assets/                   # Report stylesheet, Poppins fonts (with their licence) and logo, inlined at start-up
 test/                     # Vitest unit tests
 helm/analytics-reporting-mcp/   # Helm chart, with helm-unittest tests in tests/
 scripts/next-version.sh   # Computes the next release version
@@ -206,4 +262,11 @@ To see the next version locally: `scripts/next-version.sh auto` (or `patch`). It
 - **Baselines are the average of 2-week blocks**, not a 3- or 6-month window divided by its length. Umami counts a visitor once per window, and a visitor's ID stays the same for a calendar month. Someone who visits in two blocks of the same month is 2 visitors in the blocks but 1 in the whole window, so dividing the whole window undercounts visitors (about 5% on interledger.org in December 2026). Blocks count visitors the same way as the 2-week period, so the comparison is like for like. See the comment at the top of [`src/report/traffic.ts`](src/report/traffic.ts).
 - **The tool works out the changes**, so Claude does no arithmetic and every number in the report traces back to Umami. A change on a count below `lowVolumeThreshold` is `null` and flagged, because a % of a small number is noise.
 - **Anomalies are flagged in code, against both baselines**, so Claude explains changes but never decides which ones matter. A change against one baseline only is not flagged: the other baseline says it is not unusual. The thresholds (20% and 5 points by default) are a rule of thumb that is easy to explain, not a statistical test, and each site can set its own.
+- **The PDF is HTML printed by Chromium** (`puppeteer-core` and the image's own Chromium). HTML and CSS are what the team already knows, and Chromium's tagged PDF output takes its structure, headings and reading order from the HTML, so the PDF is accessible without a separate layout. The cost is a larger image (Chromium and its libraries) and more memory during a render: a two-page report peaked at about 180 MiB in the image, and the chart sets a 256Mi request and a 1Gi limit, to leave room for longer reports.
+- **Chromium runs without its sandbox** (`--no-sandbox`): the image runs as a user that cannot create the namespaces the sandbox needs. The sandbox guards against hostile web pages; the report page is our own template, with the LLM's text escaped, no JavaScript and no network.
+- **The chart mounts a writable `/tmp`** (an `emptyDir`, at most 256Mi) on an otherwise read-only filesystem. Chromium writes its profile there, and its shared memory too: puppeteer starts it with `--disable-dev-shm-usage`, because a Kubernetes pod's `/dev/shm` is only 64Mi. Without `/tmp`, every `renderReport` fails with `Cannot start the browser`.
+- **No template engine:** the page is typed TypeScript functions with an escaping `html` tag. The type checker sees every figure the template uses, and no text from the LLM can become markup.
+- **`renderReport` fetches the figures again** instead of taking them back from the agent. The PDF's numbers then come only from Umami, never from anything the LLM passed on. `to` is required, and the agent copies it from `getReportData`, so both calls cover the same 14 days even when a run crosses midnight UTC.
+- **The template, not the LLM, formats numbers and states the flagging rule**, so the figures and the rule read the same in every report.
+- **Hermes posts to Slack:** `renderReport` returns the PDF; the agent uploads it. The server holds no Slack token and has no Slack code.
 - **Website IDs in `config.yaml`, not in the image:** a website ID belongs to one Umami instance (another Umami gives the site another ID), so it sits next to `umami.apiUrl`. The chart's `values.yaml` ships the defaults. The server refuses to start without a site, or when a site has no context folder, so a stale config or a typo fails before any report.

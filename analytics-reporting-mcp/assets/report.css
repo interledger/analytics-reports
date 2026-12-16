@@ -1,0 +1,297 @@
+/*
+ * The report's print styles. Colors and fonts are interledger.org's brand
+ * tokens. Fonts are local files in fonts/: loadReportAssets inlines each
+ * one as a data URL, and refuses a reference to anything else.
+ * Meaning never rests on color alone: changes carry signs and arrows, the
+ * period bar its own label.
+ */
+
+@font-face {
+  font-family: Poppins;
+  font-weight: 400;
+  src: url('fonts/poppins-regular.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: Poppins;
+  font-weight: 600;
+  src: url('fonts/poppins-semibold.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: Poppins;
+  font-weight: 700;
+  src: url('fonts/poppins-bold.woff2') format('woff2');
+}
+
+:root {
+  /* interledger.org brand tokens */
+  --color-ocean-100: #003e56;
+  --color-tangerine-150: #dd6a02;
+  --color-ice-mint-50: #f3fffc;
+  --color-ice-indigo-50: #f2f3ff;
+  --color-neutral-100: #292929;
+  --color-neutral-75: #595959;
+  --color-neutral-25: #e4e4e4;
+  --color-white: #fff;
+
+  --text: var(--color-neutral-100);
+  --muted: var(--color-neutral-75);
+  --heading: var(--color-ocean-100);
+  --rule: var(--color-neutral-25);
+  /* Past blocks in a neutral dark blue; the period in its complement, a muted
+     orange that stands out without saying good or bad. Both keep 3:1 against
+     white. */
+  --bar: var(--color-ocean-100);
+  --bar-period: var(--color-tangerine-150);
+  --tile: var(--color-ice-mint-50);
+  --callout: var(--color-ice-indigo-50);
+}
+
+@page {
+  size: A4;
+  margin: 16mm 16mm 18mm;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Poppins, 'Noto Sans', 'DejaVu Sans', sans-serif;
+  font-size: 10pt;
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--color-white);
+}
+
+h1,
+h2,
+h3 {
+  color: var(--heading);
+  font-weight: 600;
+  line-height: 1.25;
+  break-after: avoid;
+}
+
+h1 {
+  margin: 0;
+  font-size: 22pt;
+  font-weight: 700;
+}
+
+h2 {
+  margin: 18pt 0 6pt;
+  font-size: 14pt;
+}
+
+h3 {
+  margin: 0 0 4pt;
+  font-size: 11pt;
+}
+
+p,
+ul {
+  margin: 0 0 6pt;
+}
+
+ul {
+  padding-left: 14pt;
+}
+
+section {
+  break-inside: avoid;
+}
+
+/* Header */
+
+.header {
+  padding-bottom: 10pt;
+  border-bottom: 2pt solid var(--heading);
+}
+
+.logo svg {
+  display: block;
+  width: 44mm;
+  height: auto;
+  margin-bottom: 8pt;
+}
+
+.foundation-logo-wordmark {
+  fill: var(--heading);
+}
+
+.subtitle {
+  margin: 2pt 0 0;
+  color: var(--muted);
+  font-size: 11pt;
+}
+
+/* Prose */
+
+.figure {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.summary li {
+  margin-bottom: 3pt;
+}
+
+/* Key figures */
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8pt;
+}
+
+.tile {
+  padding: 8pt 10pt;
+  background: var(--tile);
+  border: 0.75pt solid var(--rule);
+  border-radius: 4pt;
+  break-inside: avoid;
+}
+
+.tile .value {
+  margin: 0 0 4pt;
+  font-size: 18pt;
+  font-weight: 700;
+  color: var(--heading);
+}
+
+.tile .changes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 9pt;
+}
+
+.badge {
+  display: inline-block;
+  margin: 0 4pt 4pt 0;
+  padding: 1pt 6pt;
+  border-radius: 8pt;
+  font-size: 8pt;
+  font-weight: 600;
+}
+
+.badge.flag {
+  color: var(--color-white);
+  background: var(--heading);
+}
+
+.badge.low-volume {
+  color: var(--text);
+  background: var(--color-white);
+  border: 0.75pt solid var(--muted);
+}
+
+/* Unusual changes */
+
+.anomaly {
+  margin-bottom: 8pt;
+  padding: 8pt 10pt;
+  background: var(--callout);
+  border-left: 3pt solid var(--heading);
+  break-inside: avoid;
+}
+
+.sources {
+  color: var(--muted);
+  font-size: 8.5pt;
+}
+
+/* Chart */
+
+.chart {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.chart .bar {
+  fill: var(--bar);
+}
+
+.chart .bar.period {
+  fill: var(--bar-period);
+}
+
+.chart text {
+  font-family: Poppins, 'Noto Sans', 'DejaVu Sans', sans-serif;
+  font-size: 9px;
+  fill: var(--text);
+  text-anchor: middle;
+}
+
+.chart .value {
+  font-weight: 600;
+}
+
+/* Comparison table */
+
+.comparison {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 9pt;
+}
+
+.comparison caption {
+  margin-bottom: 4pt;
+  color: var(--muted);
+  text-align: left;
+}
+
+.comparison th,
+.comparison td {
+  padding: 4pt 6pt;
+  border-bottom: 0.75pt solid var(--rule);
+  text-align: right;
+}
+
+.comparison th[scope='row'],
+.comparison thead th:first-child {
+  text-align: left;
+}
+
+.comparison thead th {
+  color: var(--heading);
+  border-bottom: 1.5pt solid var(--heading);
+}
+
+/* Notes and footer */
+
+.how-to-read {
+  margin-top: 12pt;
+  padding: 8pt 10pt;
+  background: var(--callout);
+  border-radius: 4pt;
+}
+
+/* The box's padding already spaces its heading. */
+.how-to-read h2 {
+  margin-top: 0;
+}
+
+.how-to-read > :last-child,
+.footer > :last-child {
+  margin-bottom: 0;
+}
+
+/* One block: never leave its last line alone on a new page. */
+.footer {
+  margin-top: 12pt;
+  padding-top: 6pt;
+  break-inside: avoid;
+  border-top: 0.75pt solid var(--rule);
+  color: var(--muted);
+  font-size: 8.5pt;
+  line-height: 1.4;
+}
+
+.footer ul {
+  margin-bottom: 3pt;
+}

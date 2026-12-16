@@ -31,6 +31,7 @@ describe('loadSettings', () => {
       server: { transport: 'http', host: '127.0.0.1', port: 3000, allowedHosts: [] },
       context: { directory: '/app/context', lookbackDays: 31 },
       prompts: { directory: '/app/prompts' },
+      renderer: { browserPath: '/usr/bin/chromium', timeoutMs: 30_000 },
       sites: {
         'example-org': {
           websiteId: '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e',
@@ -62,8 +63,12 @@ context:
   lookbackDays: 7
 prompts:
   directory: ../prompts
+renderer:
+  browserPath: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+  timeoutMs: 5000
 sites:
   example-org:
+    displayName: example.org
     websiteId: 3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e
     lowVolumeThreshold: 50
     anomalyThresholdPercent: 12.5
@@ -84,8 +89,13 @@ umami:
     });
     expect(settings.context).toEqual({ directory: '../context', lookbackDays: 7 });
     expect(settings.prompts).toEqual({ directory: '../prompts' });
+    expect(settings.renderer).toEqual({
+      browserPath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+      timeoutMs: 5_000,
+    });
     expect(settings.sites).toEqual({
       'example-org': {
+        displayName: 'example.org',
         websiteId: '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e',
         lowVolumeThreshold: 50,
         anomalyThresholdPercent: 12.5,
@@ -132,6 +142,13 @@ umami:
     expect(() => loadSettings(environment(config, SECRETS))).toThrow(/threshold/);
   });
 
+  it('rejects an empty display name', () => {
+    const config = CONFIG.replace('    websiteId:', "    displayName: ''\n    websiteId:");
+    expect(() => loadSettings(environment(config, SECRETS))).toThrow(
+      /→ at sites\["example-org"\]\.displayName$/,
+    );
+  });
+
   it('rejects a negative low-volume threshold', () => {
     const config = CONFIG.replace('    websiteId:', '    lowVolumeThreshold: -1\n    websiteId:');
     expect(() => loadSettings(environment(config, SECRETS))).toThrow(/lowVolumeThreshold/);
@@ -152,6 +169,18 @@ umami:
   it('rejects an unknown key in prompts', () => {
     const config = `prompts:\n  folder: ../prompts\n${CONFIG}`;
     expect(() => loadSettings(environment(config, SECRETS))).toThrow(/"folder"[\s\S]*→ at prompts/);
+  });
+
+  it('rejects an unknown key in renderer', () => {
+    const config = `renderer:\n  chromePath: /usr/bin/chrome\n${CONFIG}`;
+    expect(() => loadSettings(environment(config, SECRETS))).toThrow(
+      /"chromePath"[\s\S]*→ at renderer/,
+    );
+  });
+
+  it.each([0, -1])('rejects a render timeout of %d ms', (timeoutMs) => {
+    const config = `renderer:\n  timeoutMs: ${String(timeoutMs)}\n${CONFIG}`;
+    expect(() => loadSettings(environment(config, SECRETS))).toThrow(/renderer\.timeoutMs/);
   });
 
   it('rejects a log level outside DEBUG, INFO, WARNING and ERROR', () => {

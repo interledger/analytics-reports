@@ -1,0 +1,271 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import type { ResolvedSections } from '../src/render/figureReferences.js';
+import { loadReportAssets } from '../src/render/template/assets.js';
+import { html, trusted } from '../src/render/template/html.js';
+import { reportPage, type ReportPageInput } from '../src/render/template/reportPage.js';
+import type { ReportData } from '../src/report/reportData.js';
+import { resolve } from 'node:path';
+import { exampleReportData, periodFetcher, WINDOW_STATS } from './helpers.js';
+
+const FIGURE = { path: 'traffic.changes.visitors.threeMonths.percentChange', figure: '+30.0%' };
+
+const SECTIONS: ResolvedSections = {
+  summary: [
+    [{ text: 'Visitors rose ' }, FIGURE, { text: ' against a typical two weeks.' }],
+    [{ text: 'Everything else was <b>in line</b>.' }],
+  ],
+  anomalies: [
+    {
+      metric: 'visitors',
+      explanation: [{ text: 'The rise coincides with the November newsletter.' }],
+      contextPaths: ['example-org/newsletter/2026-11.md'],
+    },
+  ],
+  trafficNote: [{ text: 'The figures need no caveat this time.' }],
+};
+
+const THRESHOLDS = {
+  lowVolumeThreshold: 100,
+  anomalyThresholdPercent: 20,
+  anomalyThresholdPoints: 5,
+};
+
+const ASSETS = { css: 'body { color: black; }', logoSvg: '<svg id="logo"></svg>' };
+const VERSION = { name: 'analytics-reporting-mcp', version: '1.2.3' };
+
+// Visitors up 30% against both baselines: only visitors is flagged.
+let flagged: ReportData;
+// Fewer visits than the low-volume threshold in every window.
+let lowVolume: ReportData;
+
+beforeAll(async () => {
+  flagged = await exampleReportData(periodFetcher({ ...WINDOW_STATS, visitors: 1_300 }));
+  const few = { pageviews: 80, visitors: 40, visits: 50, bounces: 20, totaltimeSeconds: 3_000 };
+  lowVolume = await exampleReportData(() => Promise.resolve(few));
+});
+
+function pageFor(input: Partial<ReportPageInput> = {}): string {
+  return reportPage({
+    data: flagged,
+    sections: SECTIONS,
+    thresholds: THRESHOLDS,
+    assets: ASSETS,
+    version: VERSION,
+    ...input,
+  }).toString();
+}
+
+// The markup of the first element with the class, up to its closing tag.
+function elementWithClass(page: string, className: string, tag = 'section'): string {
+  const pattern = new RegExp(`<${tag} class="[^"]*\\b${className}\\b[^"]*".*?</${tag}>`, 's');
+  return pattern.exec(page)?.[0] ?? '';
+}
+
+function textOf(markup: string): string {
+  return markup
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+describe('html', () => {
+  it('escapes text placed in it', () => {
+    const prose = '<script>alert("hi")</script> & \'more\'';
+
+    expect(html`<p>${prose}</p>`.toString()).toBe(
+      '<p>&lt;script&gt;alert(&quot;hi&quot;)&lt;/script&gt; &amp; &#39;more&#39;</p>',
+    );
+  });
+
+  it('leaves fragments built with html alone', () => {
+    const item = html`<li>${'a < b'}</li>`;
+
+    expect(html`<ul>${item}</ul>`.toString()).toBe('<ul><li>a &lt; b</li></ul>');
+  });
+
+  it('joins a list of fragments, escaping plain text in it', () => {
+    const items = [html`<li>one</li>`, '<li>two</li>'];
+
+    expect(html`<ul>${items}</ul>`.toString()).toBe(
+      '<ul><li>one</li>&lt;li&gt;two&lt;/li&gt;</ul>',
+    );
+  });
+
+  it('places nothing for null, undefined and false', () => {
+    expect(html`<p>${null}${undefined}${false}</p>`.toString()).toBe('<p></p>');
+  });
+
+  it('leaves trusted markup alone', () => {
+    expect(html`<div>${trusted('<svg></svg>')}</div>`.toString()).toBe('<div><svg></svg></div>');
+  });
+});
+
+describe('reportPage', () => {
+  it("is an English HTML page titled with the site's display name and the period", () => {
+    const page = pageFor();
+
+    expect(page).toMatch(/^<!DOCTYPE html>\s*<html lang="en">/);
+    expect(page).toContain(
+      '<title>Traffic report, example.org, November 30, 2026 to December 13, 2026</title>',
+    );
+    expect(page).toContain(
+      '<p class="subtitle">example.org: November 30, 2026 to December 13, 2026</p>',
+    );
+  });
+
+  it('has one h1, then the sections as h2s in reading order', () => {
+    const page = pageFor();
+    const headings = [...page.matchAll(/<h([12])[^>]*>(.*?)<\/h\1>/g)].map(
+      ([, level, text]) => `${String(level)} ${textOf(text ?? '')}`,
+    );
+
+    expect(headings).toEqual([
+      '1 Traffic report',
+      '2 Summary',
+      '2 Key figures',
+      '2 Unusual changes',
+      '2 Visitors over six months',
+      '2 Comparison with a typical two weeks',
+      '2 About the figures',
+      '2 How to read this report',
+    ]);
+  });
+
+  it('places the stylesheet and the logo, labeled, in the header', () => {
+    const page = pageFor();
+
+    expect(page).toContain('<style>body { color: black; }</style>');
+    expect(page).toContain('role="img" aria-label="Interledger Foundation"><svg id="logo"></svg>');
+  });
+
+  it('lists the summary bullets, with figures in place and prose escaped', () => {
+    const summary = elementWithClass(pageFor(), 'summary');
+
+    expect(summary).toContain(
+      '<li>Visitors rose <span class="figure">+30.0%</span> against a typical two weeks.</li>',
+    );
+    expect(summary).toContain('<li>Everything else was &lt;b&gt;in line&lt;/b&gt;.</li>');
+  });
+
+  it('shows each metric as a tile with its period value and both changes, with arrows and signs', () => {
+    const tile = textOf(elementWithClass(pageFor(), 'tile-visitors', 'div'));
+
+    expect(tile).toContain('Visitors');
+    expect(tile).toContain('1,300');
+    expect(tile).toContain('▲ +30.0% vs three months');
+    expect(tile).toContain('▲ +30.0% vs six months');
+  });
+
+  it('shows a drop with a down arrow and a minus sign', async () => {
+    const dropped = await exampleReportData(periodFetcher({ ...WINDOW_STATS, pageviews: 2_400 }));
+
+    const tile = textOf(elementWithClass(pageFor({ data: dropped }), 'tile-pageviews', 'div'));
+
+    expect(tile).toContain('▼ −20.0% vs three months');
+  });
+
+  it('shows no change with no arrow', () => {
+    const tile = textOf(elementWithClass(pageFor(), 'tile-visits', 'div'));
+
+    expect(tile).toContain('0.0% vs three months');
+    expect(tile).not.toMatch(/[▲▼]|no change/);
+  });
+
+  it('marks a flagged metric on its tile', () => {
+    const page = pageFor();
+
+    expect(textOf(elementWithClass(page, 'tile-visitors', 'div'))).toContain('Unusual change');
+    expect(textOf(elementWithClass(page, 'tile-visits', 'div'))).not.toContain('Unusual change');
+  });
+
+  it('marks a low-volume change with a badge and gives no percentage', () => {
+    const tile = elementWithClass(pageFor({ data: lowVolume }), 'tile-visitors', 'div');
+
+    expect(textOf(tile)).toContain('Low volume');
+    expect(textOf(elementWithClass(tile, 'changes', 'ul'))).not.toContain('%');
+  });
+
+  it('lists each anomaly with its direction, explanation and sources', () => {
+    const anomalies = textOf(elementWithClass(pageFor(), 'anomalies'));
+
+    expect(anomalies).toContain('Visitors: unusual rise');
+    expect(anomalies).toContain('The rise coincides with the November newsletter.');
+    expect(anomalies).toContain('example-org/newsletter/2026-11.md');
+  });
+
+  it('says there were no unusual changes when nothing is flagged', () => {
+    const page = pageFor({ sections: { ...SECTIONS, anomalies: [] } });
+
+    expect(textOf(elementWithClass(page, 'anomalies'))).toContain('No unusual changes');
+  });
+
+  it('includes the visitors chart', () => {
+    expect(pageFor()).toContain('<title id="visitors-chart-title">');
+  });
+
+  it('compares every metric in a table with header cells scoped to columns and rows', () => {
+    const table = elementWithClass(pageFor(), 'comparison', 'table');
+
+    expect(table.match(/<th scope="col">/g)).toHaveLength(6);
+    expect([...table.matchAll(/<th scope="row">(.*?)<\/th>/g)].map(([, name]) => name)).toEqual([
+      'Visitors',
+      'Visits',
+      'Page views',
+      'Bounce rate',
+      'Visit duration',
+    ]);
+    expect(textOf(table)).toContain('Visitors 1,300 1,000 +30.0% 1,000 +30.0%');
+    expect(textOf(table)).toContain('Bounce rate 50.0% 50.0% 0.0 pts 50.0% 0.0 pts');
+  });
+
+  it('says low volume in the table instead of a change', () => {
+    const table = elementWithClass(pageFor({ data: lowVolume }), 'comparison', 'table');
+
+    expect(textOf(table)).toContain('Visitors 40 40 Low volume 40 Low volume');
+  });
+
+  it('shows the traffic note', () => {
+    expect(textOf(elementWithClass(pageFor(), 'traffic-note'))).toContain(
+      'The figures need no caveat this time.',
+    );
+  });
+
+  it('states the flagging rule with the site thresholds', () => {
+    const note = textOf(elementWithClass(pageFor(), 'how-to-read'));
+
+    expect(note).toContain(
+      'at least 20% (5 pts for bounce rate) against both the three-month and the six-month ' +
+        'typical two weeks, in the same direction',
+    );
+    expect(note).toContain('fewer than 100');
+  });
+
+  it('states other thresholds when the site has other ones', () => {
+    const thresholds = {
+      lowVolumeThreshold: 1_000,
+      anomalyThresholdPercent: 15,
+      anomalyThresholdPoints: 2.5,
+    };
+
+    const note = textOf(elementWithClass(pageFor({ thresholds }), 'how-to-read'));
+
+    expect(note).toContain('at least 15% (2.5 pts for bounce rate)');
+    expect(note).toContain('fewer than 1,000');
+  });
+
+  it('ends with every note on the figures, when they were collected and the version', () => {
+    const footer = textOf(elementWithClass(pageFor(), 'footer', 'footer'));
+
+    for (const note of flagged.notes) {
+      expect(footer).toContain(note);
+    }
+    expect(footer).toContain('December 14, 2026, 06:30 UTC');
+    expect(footer).toContain('analytics-reporting-mcp 1.2.3');
+  });
+
+  it('loads nothing from the network: no URL anywhere, with the real assets', () => {
+    const assets = loadReportAssets(resolve(import.meta.dirname, '../assets'));
+
+    expect(pageFor({ assets })).not.toMatch(/(https?:)?\/\/[\w.-]+\.\w+/);
+  });
+});
