@@ -33,7 +33,8 @@ explaining a change.
    and call it again, at most three calls in all. Never replace a
    placeholder with a typed number to get past a rejection.
 7. Post the PDF `renderReport` returns to the Slack channel you were given,
-   with one sentence: the site and the two weeks it covers, in words.
+   with one sentence: the site, by its `siteName` from step 1, and the two
+   weeks it covers, in words.
 
 **When a step fails**, post no report. A report built from missing or
 unchecked data misleads the people who act on it.

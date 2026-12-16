@@ -52,6 +52,9 @@ renderer:
 # (context/<site>/), or the server refuses to start.
 sites:
   interledger-org:
+    # The site's name in the report, such as interledger.org. Optional: without
+    # it, the report shows the site key.
+    displayName: interledger.org
     # The site's website ID in Umami (Settings → Websites). It belongs to the
     # Umami instance in umami.apiUrl: another Umami gives the site another ID.
     websiteId: 50d81dd1-bd02-4f82-8a55-34a09ccbbbd9

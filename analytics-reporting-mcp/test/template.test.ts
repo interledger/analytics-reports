@@ -101,12 +101,15 @@ describe('html', () => {
 });
 
 describe('reportPage', () => {
-  it('is an English HTML page titled with the site and period', () => {
+  it("is an English HTML page titled with the site's display name and the period", () => {
     const page = pageFor();
 
     expect(page).toMatch(/^<!DOCTYPE html>\s*<html lang="en">/);
     expect(page).toContain(
-      '<title>Traffic report, example-org, November 30, 2026 to December 13, 2026</title>',
+      '<title>Traffic report, example.org, November 30, 2026 to December 13, 2026</title>',
+    );
+    expect(page).toContain(
+      '<p class="subtitle">example.org: November 30, 2026 to December 13, 2026</p>',
     );
   });
 

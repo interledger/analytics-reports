@@ -22,6 +22,11 @@ const baselineSchema = dateWindowSchema.extend({
 
 export const reportDataSchema = z.object({
   site: z.string(),
+  siteName: z
+    .string()
+    .describe(
+      "The site's name for readers, such as interledger.org: use it, not site, in text people read.",
+    ),
   websiteId: z.string().describe('The website ID in Umami.'),
   collectedAt: z
     .string()
@@ -41,6 +46,7 @@ export type ReportData = z.infer<typeof reportDataSchema>;
 
 export interface ReportSite extends TrafficThresholds {
   site: string;
+  displayName?: string | undefined;
   websiteId: string;
 }
 
@@ -62,6 +68,7 @@ export async function collectReportData(
   const baselines = baselineBlocks(blocks);
   return {
     site: reportSite.site,
+    siteName: reportSite.displayName ?? reportSite.site,
     websiteId: reportSite.websiteId,
     collectedAt: collectedAt.toISOString(),
     period,

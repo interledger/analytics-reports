@@ -94,6 +94,8 @@ const rendererSchema = z
 
 const siteSchema = z
   .object({
+    // The name readers see, such as interledger.org. Without it, the site key.
+    displayName: z.string().trim().min(1).optional(),
     websiteId: z.uuid(),
     lowVolumeThreshold: z.number().int().min(0).default(DEFAULT_LOW_VOLUME_THRESHOLD),
     anomalyThresholdPercent: z.number().positive().default(DEFAULT_ANOMALY_THRESHOLD_PERCENT),

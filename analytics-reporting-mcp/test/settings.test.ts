@@ -68,6 +68,7 @@ renderer:
   timeoutMs: 5000
 sites:
   example-org:
+    displayName: example.org
     websiteId: 3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e
     lowVolumeThreshold: 50
     anomalyThresholdPercent: 12.5
@@ -94,6 +95,7 @@ umami:
     });
     expect(settings.sites).toEqual({
       'example-org': {
+        displayName: 'example.org',
         websiteId: '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e',
         lowVolumeThreshold: 50,
         anomalyThresholdPercent: 12.5,
@@ -138,6 +140,13 @@ umami:
   it('rejects an unknown key in a site', () => {
     const config = CONFIG.replace('    websiteId:', '    threshold: 5\n    websiteId:');
     expect(() => loadSettings(environment(config, SECRETS))).toThrow(/threshold/);
+  });
+
+  it('rejects an empty display name', () => {
+    const config = CONFIG.replace('    websiteId:', "    displayName: ''\n    websiteId:");
+    expect(() => loadSettings(environment(config, SECRETS))).toThrow(
+      /→ at sites\["example-org"\]\.displayName$/,
+    );
   });
 
   it('rejects a negative low-volume threshold', () => {

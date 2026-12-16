@@ -68,6 +68,23 @@ describe('collectReportData', () => {
     expect(data.notes.length).toBeGreaterThan(0);
   });
 
+  it('names the site by its display name, for readers', async () => {
+    const data = await collectReportData(
+      { ...SITE, displayName: 'example.org' },
+      '2026-12-13',
+      recordingFetcher(),
+      COLLECTED_AT,
+    );
+
+    expect(data.siteName).toBe('example.org');
+  });
+
+  it('names the site by its key when it has no display name', async () => {
+    const data = await collectReportData(SITE, '2026-12-13', recordingFetcher(), COLLECTED_AT);
+
+    expect(data.siteName).toBe('example-org');
+  });
+
   it('puts the period figures and the blocks in the traffic section', async () => {
     const data = await collectReportData(SITE, '2026-12-13', recordingFetcher(), COLLECTED_AT);
 

@@ -52,7 +52,7 @@ export function reportPage(input: ReportPageInput): SafeHtml {
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>${TITLE}, ${data.site}, ${periodText(data)}</title>
+<title>${TITLE}, ${data.siteName}, ${periodText(data)}</title>
 <style>${trusted(assets.css)}</style>
 </head>
 <body>
@@ -76,7 +76,7 @@ function header(data: ReportData, assets: ReportAssets): SafeHtml {
   return html`<header class="header">
 <div class="logo" role="img" aria-label="${ORGANIZATION}">${trusted(assets.logoSvg)}</div>
 <h1>${TITLE}</h1>
-<p class="subtitle">${data.site}: ${periodText(data)}</p>
+<p class="subtitle">${data.siteName}: ${periodText(data)}</p>
 </header>`;
 }
 

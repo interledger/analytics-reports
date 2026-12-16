@@ -25,7 +25,8 @@ Every tool only reads. `getReportData` and `renderReport` each make 13 requests 
 
 | Path | Meaning |
 | --- | --- |
-| `site`, `websiteId` | The site and its website ID in Umami |
+| `site`, `websiteId` | The site key and its website ID in Umami |
+| `siteName` | The site's name for readers, such as `interledger.org`: its `displayName`, or the site key without one. The PDF and the Slack message use it |
 | `collectedAt` | When the figures were requested from Umami, ISO 8601 in UTC. Umami can still revise a past period slightly. `renderReport` fetches the same closed days again (same `site` and `to`) and checks the references against that fetch |
 | `period.from`, `period.to` | The 14 days of the report |
 | `baselines.threeMonths`, `baselines.sixMonths` | `from`, `to` and `blockCount` of each baseline |
@@ -98,7 +99,7 @@ These two paths are the only environment variables the server reads ([`.env.exam
 
 `umami.apiUrl` must use `https`. Plain `http` is allowed only for `localhost`, `127.0.0.1` and `[::1]`, because the API key is sent to this URL. It must not hold credentials (`user:password@`). If Umami answers with a redirect, set `apiUrl` to the final URL.
 
-`sites` lists the sites the reports cover, by the name of their folder in the context folder (for example `interledger-org`). Each has a `websiteId`, the site's website ID in Umami (Settings → Websites), a `lowVolumeThreshold` (default 100), and the anomaly thresholds `anomalyThresholdPercent` (default 20) and `anomalyThresholdPoints` (default 5, for the bounce rate), each above 0. `sites` is required: the server refuses to start without at least one site, or when a site has no folder in the context folder.
+`sites` lists the sites the reports cover, by the name of their folder in the context folder (for example `interledger-org`). Each has a `websiteId`, the site's website ID in Umami (Settings → Websites), an optional `displayName` that the report shows (for example `interledger.org`; without it, the site key), a `lowVolumeThreshold` (default 100), and the anomaly thresholds `anomalyThresholdPercent` (default 20) and `anomalyThresholdPoints` (default 5, for the bounce rate), each above 0. `sites` is required: the server refuses to start without at least one site, or when a site has no folder in the context folder.
 
 `context.directory` is the context folder: `/app/context` by default, the folder in the image. Locally, `../context`. `context.lookbackDays` (default 31) is how many days before a reporting period a dated document still belongs to its report: a newsletter can drive traffic for weeks.
 

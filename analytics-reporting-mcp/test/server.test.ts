@@ -160,6 +160,7 @@ describe('MCP server', () => {
     expect(result.isError).toBeFalsy();
     expect(result.structuredContent).toMatchObject({
       site: 'example-org',
+      siteName: 'example.org',
       websiteId: WEBSITE_ID,
       collectedAt: NOW,
       period: { from: '2026-11-30', to: '2026-12-13' },
