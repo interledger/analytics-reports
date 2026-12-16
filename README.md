@@ -140,7 +140,7 @@ The project is built for interledger.org first, but it's designed so other sites
 
 To add a site, create its `context/<site>/` folder and add it to `sites:` in the MCP's config (`analytics-reporting-mcp/config.example.yaml` and the Helm values) with its Umami website ID. The server refuses to start when a site has no context folder.
 
-> _TBD:_ config format and an example file will be added once the build approach is agreed.
+See the server's [Configuration](analytics-reporting-mcp/README.md#configuration) for every site setting, and [`config.example.yaml`](analytics-reporting-mcp/config.example.yaml) for a commented example.
 
 ## Repository structure
 
@@ -162,7 +162,11 @@ analytics-reports/
 
 ## Getting started
 
-> _TBD:_ setup and run instructions for the full report pipeline will be added once the tech stack is chosen.
+The pipeline has three parts. Set them up in this order:
+
+1. **Run the server locally** to try it: see [Run it locally](analytics-reporting-mcp/README.md#run-it-locally). You need Node.js 24 or later, a read-only Umami API key and Chrome or Chromium. Add it to Claude Code and ask Claude to follow `getReportInstructions`, to get a PDF without Slack.
+2. **Deploy the server** with its Helm chart: see [Deploy with Helm](analytics-reporting-mcp/README.md#deploy-with-helm). Each release publishes the image and the chart.
+3. **Schedule the report in Hermes:** add the server to the `analyticsbot` profile and create the cron job in [Hermes cron job](#hermes-cron-job).
 
 ### Analytics reporting MCP server
 
