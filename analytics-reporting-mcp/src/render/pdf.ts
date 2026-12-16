@@ -12,6 +12,9 @@ import type { RendererSettings } from '../settings.js';
 // sandbox needs, so Chromium starts without it. The sandbox guards against
 // hostile web pages; this page is our template, with the LLM's text escaped,
 // no JavaScript and no network.
+// Puppeteer's own defaults add --disable-dev-shm-usage, so Chromium keeps its
+// shared memory in /tmp, next to its profile, not in /dev/shm (64Mi in a
+// Kubernetes pod). The chart mounts a writable /tmp for both.
 const BROWSER_ARGS = ['--no-sandbox'];
 // A page object in the PDF; /Type /Pages is the page tree, not a page.
 const PAGE_OBJECT = /\/Type\s*\/Page(?![a-zA-Z])/g;

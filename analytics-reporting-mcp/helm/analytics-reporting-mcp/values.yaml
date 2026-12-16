@@ -91,7 +91,7 @@ app:
       memory: 1Gi
   # Added after NODE_ENV, CONFIG_FILE and SECRETS_FILE.
   env: []
-  # Added after the config and secrets mounts.
+  # Added after the config, secrets and /tmp mounts.
   volumeMounts: []
   volumes: []
   serviceAccount: {}

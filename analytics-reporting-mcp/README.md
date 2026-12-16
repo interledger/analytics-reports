@@ -173,11 +173,11 @@ Tool tests replace the browser with a fake, so only `pdf.test.ts` starts one.
 
 ### Check the image
 
-The unit tests use your Chrome; the image uses Alpine's Chromium. To check that the image prints a PDF within the chart's memory limit, build it, then render a page with its assets inside a container limited to 1 GiB:
+The unit tests use your Chrome; the image uses Alpine's Chromium. To check that the image prints a PDF the way the chart runs it, build it, then render a page with its assets in a container limited to 1 GiB, with a read-only filesystem and a writable `/tmp` only, like the chart's `readOnlyRootFilesystem` and its `/tmp` volume:
 
 ```bash
 docker build --build-context context=../context --build-context prompts=../prompts -t analytics-reporting-mcp .
-docker run --rm --memory=1g --entrypoint node analytics-reporting-mcp --input-type=module -e "
+docker run --rm --memory=1g --read-only --tmpfs /tmp --entrypoint node analytics-reporting-mcp --input-type=module -e "
   const { loadReportAssets } = await import('/app/dist/render/template/assets.js');
   const { renderPdf } = await import('/app/dist/render/pdf.js');
   const { css } = loadReportAssets();
@@ -264,6 +264,7 @@ To see the next version locally: `scripts/next-version.sh auto` (or `patch`). It
 - **Anomalies are flagged in code, against both baselines**, so Claude explains changes but never decides which ones matter. A change against one baseline only is not flagged: the other baseline says it is not unusual. The thresholds (20% and 5 points by default) are a rule of thumb that is easy to explain, not a statistical test, and each site can set its own.
 - **The PDF is HTML printed by Chromium** (`puppeteer-core` and the image's own Chromium). HTML and CSS are what the team already knows, and Chromium's tagged PDF output takes its structure, headings and reading order from the HTML, so the PDF is accessible without a separate layout. The cost is a larger image (Chromium and its libraries) and more memory during a render: a two-page report peaked at about 180 MiB in the image, and the chart sets a 256Mi request and a 1Gi limit, to leave room for longer reports.
 - **Chromium runs without its sandbox** (`--no-sandbox`): the image runs as a user that cannot create the namespaces the sandbox needs. The sandbox guards against hostile web pages; the report page is our own template, with the LLM's text escaped, no JavaScript and no network.
+- **The chart mounts a writable `/tmp`** (an `emptyDir`, at most 256Mi) on an otherwise read-only filesystem. Chromium writes its profile there, and its shared memory too: puppeteer starts it with `--disable-dev-shm-usage`, because a Kubernetes pod's `/dev/shm` is only 64Mi. Without `/tmp`, every `renderReport` fails with `Cannot start the browser`.
 - **No template engine:** the page is typed TypeScript functions with an escaping `html` tag. The type checker sees every figure the template uses, and no text from the LLM can become markup.
 - **`renderReport` fetches the figures again** instead of taking them back from the agent. The PDF's numbers then come only from Umami, never from anything the LLM passed on. `to` is required, and the agent copies it from `getReportData`, so both calls cover the same 14 days even when a run crosses midnight UTC.
 - **The template, not the LLM, formats numbers and states the flagging rule**, so the figures and the rule read the same in every report.

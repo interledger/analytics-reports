@@ -23,14 +23,18 @@ spec:
   (dict "name" "SECRETS_FILE" "value" "/etc/analytics-reporting-mcp/secrets/secrets.yaml")
 }}
 {{- $_ := set $app "env" (concat $env (.Values.app.env | default list)) }}
+{{- /* The root filesystem is read-only. Chromium (renderReport) needs a
+  writable /tmp for its profile and its shared memory. */}}
 {{- $volumeMounts := list
   (dict "name" "config" "mountPath" "/etc/analytics-reporting-mcp/config" "readOnly" true)
   (dict "name" "secrets" "mountPath" "/etc/analytics-reporting-mcp/secrets" "readOnly" true)
+  (dict "name" "tmp" "mountPath" "/tmp")
 }}
 {{- $_ := set $app "volumeMounts" (concat $volumeMounts (.Values.app.volumeMounts | default list)) }}
 {{- $volumes := list
   (dict "name" "config" "configMap" (dict "name" (include "analytics-reporting-mcp.configMapName" .)))
   (dict "name" "secrets" "secret" (dict "secretName" (include "analytics-reporting-mcp.secretName" .)))
+  (dict "name" "tmp" "emptyDir" (dict "sizeLimit" "256Mi"))
 }}
 {{- $_ := set $app "volumes" (concat $volumes (.Values.app.volumes | default list)) }}
 {{- include "common.deployment" (list . $app .Values.app.autoscaling .Values.app.serviceAccount "analytics-reporting-mcp.deployment") }}

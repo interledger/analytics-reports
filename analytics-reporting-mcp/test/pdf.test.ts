@@ -148,6 +148,18 @@ describe('renderPdf', () => {
   );
 
   it(
+    "keeps Chromium's shared memory out of /dev/shm, which Kubernetes caps at 64Mi",
+    async () => {
+      const launch = recordingLaunch();
+
+      await renderPdf(PAGE, settings(), launch);
+
+      expect(launch.browsers[0]?.process()?.spawnargs).toContain('--disable-dev-shm-usage');
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
     'fails with a clear error past the timeout, and closes the browser',
     async () => {
       const launch = recordingLaunch();
