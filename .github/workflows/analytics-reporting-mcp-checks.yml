@@ -40,6 +40,9 @@ jobs:
         run: npm run format:check
       - name: Test with coverage
         run: npm run test:coverage
+        env:
+          # The PDF tests drive a real browser; ubuntu-latest has Chrome.
+          BROWSER_PATH: /usr/bin/google-chrome
       - name: Build
         run: npm run build
 

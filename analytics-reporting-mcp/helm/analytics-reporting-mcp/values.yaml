@@ -77,12 +77,16 @@ app:
     httpGet:
       path: /healthz
       port: http
+  # renderReport starts Chromium for each PDF, and memory rises during a render
+  # (about 180Mi in all for a two-page report, measured in the image). The
+  # request covers the idle server, so the pod schedules easily; the limit
+  # leaves room for longer reports and Chromium's spikes.
   resources:
     requests:
       cpu: 50m
-      memory: 128Mi
-    limits:
       memory: 256Mi
+    limits:
+      memory: 1Gi
   # Added after NODE_ENV, CONFIG_FILE and SECRETS_FILE.
   env: []
   # Added after the config and secrets mounts.

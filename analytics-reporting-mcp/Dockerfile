@@ -29,6 +29,10 @@ ARG VERSION=0.0.0-dev
 LABEL org.opencontainers.image.source="https://github.com/interledger/analytics-reports" \
       org.opencontainers.image.description="MCP server that reads predefined datasets from Umami" \
       org.opencontainers.image.version="${VERSION}"
+# Chromium prints the report PDF (renderReport; renderer.browserPath defaults
+# to /usr/bin/chromium). DejaVu covers the glyphs the bundled Poppins lacks,
+# such as ▲ and ▼.
+RUN apk add --no-cache chromium font-dejavu
 ENV NODE_ENV=production \
     CONFIG_FILE=/etc/analytics-reporting-mcp/config/config.yaml \
     SECRETS_FILE=/etc/analytics-reporting-mcp/secrets/secrets.yaml
@@ -36,6 +40,7 @@ WORKDIR /app
 COPY --from=production-dependencies /app/package.json ./
 COPY --from=production-dependencies /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
+COPY assets ./assets
 COPY --from=context . ./context
 COPY --from=prompts . ./prompts
 USER 1337:1337
