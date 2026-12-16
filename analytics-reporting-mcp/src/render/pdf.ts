@@ -8,6 +8,11 @@ import puppeteer, { type Browser } from 'puppeteer-core';
 import { errorMessage } from '../errors.js';
 import type { RendererSettings } from '../settings.js';
 
+// The image runs as a user that cannot create the namespaces Chromium's
+// sandbox needs, so Chromium starts without it. The sandbox guards against
+// hostile web pages; this page is our template, with the LLM's text escaped,
+// no JavaScript and no network.
+const BROWSER_ARGS = ['--no-sandbox'];
 // A page object in the PDF; /Type /Pages is the page tree, not a page.
 const PAGE_OBJECT = /\/Type\s*\/Page(?![a-zA-Z])/g;
 
@@ -27,6 +32,7 @@ export async function launchBrowser(browserPath: string, timeoutMs: number): Pro
     return await puppeteer.launch({
       executablePath: browserPath,
       headless: true,
+      args: BROWSER_ARGS,
       timeout: timeoutMs,
     });
   } catch (error) {

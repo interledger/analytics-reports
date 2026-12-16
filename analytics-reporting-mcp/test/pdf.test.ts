@@ -136,6 +136,18 @@ describe('renderPdf', () => {
   );
 
   it(
+    'starts Chromium without its sandbox, which a container without user namespaces cannot start',
+    async () => {
+      const launch = recordingLaunch();
+
+      await renderPdf(PAGE, settings(), launch);
+
+      expect(launch.browsers[0]?.process()?.spawnargs).toContain('--no-sandbox');
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
     'fails with a clear error past the timeout, and closes the browser',
     async () => {
       const launch = recordingLaunch();
