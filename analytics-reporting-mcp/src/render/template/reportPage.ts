@@ -190,16 +190,16 @@ function footer(data: ReportData, version: ServerVersion): SafeHtml {
 </footer>`;
 }
 
-// The change in words, with an arrow for its direction. The arrow is hidden
-// from screen readers: the word says the same.
+// The signed change, with an arrow for its direction. The arrow is hidden
+// from screen readers: the sign says the same.
 function changeLine(metric: TrafficMetric, baseline: Baseline, change: Change): SafeHtml {
   if (change.lowVolume) return html`low volume`;
   const value = changeValue(change);
   if (value === null) return html`no baseline`;
   const figure = formatFigure(changePath(metric, baseline, change), value);
-  if (value > 0) return html`<span aria-hidden="true">▲</span> up ${figure}`;
-  if (value < 0) return html`<span aria-hidden="true">▼</span> down ${figure}`;
-  return html`no change ${figure}`;
+  if (value > 0) return html`<span aria-hidden="true">▲</span> ${figure}`;
+  if (value < 0) return html`<span aria-hidden="true">▼</span> ${figure}`;
+  return html`${figure}`;
 }
 
 function periodValue(data: ReportData, metric: TrafficMetric): string {

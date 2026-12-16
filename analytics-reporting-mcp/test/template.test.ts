@@ -144,28 +144,28 @@ describe('reportPage', () => {
     expect(summary).toContain('<li>Everything else was &lt;b&gt;in line&lt;/b&gt;.</li>');
   });
 
-  it('shows each metric as a tile with its period value and both changes, in words and arrows', () => {
+  it('shows each metric as a tile with its period value and both changes, with arrows and signs', () => {
     const tile = textOf(elementWithClass(pageFor(), 'tile-visitors', 'div'));
 
     expect(tile).toContain('Visitors');
     expect(tile).toContain('1,300');
-    expect(tile).toContain('▲ up +30.0% vs three months');
-    expect(tile).toContain('▲ up +30.0% vs six months');
+    expect(tile).toContain('▲ +30.0% vs three months');
+    expect(tile).toContain('▲ +30.0% vs six months');
   });
 
-  it('shows a drop with a down arrow and the word down', async () => {
+  it('shows a drop with a down arrow and a minus sign', async () => {
     const dropped = await exampleReportData(periodFetcher({ ...WINDOW_STATS, pageviews: 2_400 }));
 
     const tile = textOf(elementWithClass(pageFor({ data: dropped }), 'tile-pageviews', 'div'));
 
-    expect(tile).toContain('▼ down −20.0% vs three months');
+    expect(tile).toContain('▼ −20.0% vs three months');
   });
 
-  it('shows no change as no change, with no arrow', () => {
+  it('shows no change with no arrow', () => {
     const tile = textOf(elementWithClass(pageFor(), 'tile-visits', 'div'));
 
-    expect(tile).toContain('no change 0.0% vs three months');
-    expect(tile).not.toMatch(/[▲▼]/);
+    expect(tile).toContain('0.0% vs three months');
+    expect(tile).not.toMatch(/[▲▼]|no change/);
   });
 
   it('marks a flagged metric on its tile', () => {

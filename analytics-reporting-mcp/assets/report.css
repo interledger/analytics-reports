@@ -2,7 +2,7 @@
  * The report's print styles. Colors and fonts are interledger.org's brand
  * tokens. Fonts are local files in fonts/: loadReportAssets inlines each
  * one as a data URL, and refuses a reference to anything else.
- * Meaning never rests on color alone: changes carry words and arrows, the
+ * Meaning never rests on color alone: changes carry signs and arrows, the
  * period bar its own label.
  */
 
@@ -27,8 +27,6 @@
 :root {
   /* interledger.org brand tokens */
   --color-ocean-100: #003e56;
-  --color-deep-teal-100: #09967e;
-  --color-coral-red-150: #df393e;
   --color-tangerine-150: #dd6a02;
   --color-ice-mint-50: #f3fffc;
   --color-ice-indigo-50: #f2f3ff;
@@ -41,8 +39,11 @@
   --muted: var(--color-neutral-75);
   --heading: var(--color-ocean-100);
   --rule: var(--color-neutral-25);
-  --bar: var(--color-deep-teal-100);
-  --bar-period: var(--color-coral-red-150);
+  /* Past blocks in a neutral dark blue; the period in its complement, a muted
+     orange that stands out without saying good or bad. Both keep 3:1 against
+     white. */
+  --bar: var(--color-ocean-100);
+  --bar-period: var(--color-tangerine-150);
   --tile: var(--color-ice-mint-50);
   --callout: var(--color-ice-indigo-50);
 }
@@ -264,15 +265,33 @@ section {
 /* Notes and footer */
 
 .how-to-read {
+  margin-top: 12pt;
   padding: 8pt 10pt;
   background: var(--callout);
   border-radius: 4pt;
 }
 
+/* The box's padding already spaces its heading. */
+.how-to-read h2 {
+  margin-top: 0;
+}
+
+.how-to-read > :last-child,
+.footer > :last-child {
+  margin-bottom: 0;
+}
+
+/* One block: never leave its last line alone on a new page. */
 .footer {
-  margin-top: 18pt;
-  padding-top: 8pt;
+  margin-top: 12pt;
+  padding-top: 6pt;
+  break-inside: avoid;
   border-top: 0.75pt solid var(--rule);
   color: var(--muted);
   font-size: 8.5pt;
+  line-height: 1.4;
+}
+
+.footer ul {
+  margin-bottom: 3pt;
 }
