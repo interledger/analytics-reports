@@ -2,7 +2,13 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { checkSections } from '../src/render/figureReferences.js';
 import type { Sections } from '../src/render/sections.js';
 import type { ReportData } from '../src/report/reportData.js';
-import { contextSource, exampleReportData, periodFetcher, WINDOW_STATS } from './helpers.js';
+import {
+  contextSource,
+  exampleReportData,
+  fakeUmami,
+  periodFetcher,
+  WINDOW_STATS,
+} from './helpers.js';
 
 const NEWSLETTER_PATH = 'example-org/newsletter/2026-11.md';
 
@@ -45,7 +51,7 @@ function withFirstBullet(bullet: string): Sections {
 }
 
 beforeAll(async () => {
-  data = await exampleReportData(fetchStats);
+  data = await exampleReportData(fakeUmami({ stats: fetchStats }));
 });
 
 describe('checkSections', () => {

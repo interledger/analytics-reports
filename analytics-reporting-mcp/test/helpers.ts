@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { Writable } from 'node:stream';
+import type { Mock } from 'vitest';
 import { loadContextCatalog } from '../src/context/catalog.js';
 import { createLogger, type Logger } from '../src/logger.js';
 import { collectReportData, type ReportData } from '../src/report/reportData.js';
@@ -13,7 +14,22 @@ import type { ReportContextSource } from '../src/tools/getReportContext.js';
 import type { ReportRenderer } from '../src/tools/renderReport.js';
 import type { ReportDataSource } from '../src/tools/getReportData.js';
 import type { SitesSettings, UmamiSettings } from '../src/settings.js';
+import type { Fetch } from '../src/umami/client.js';
+import type { UmamiReader } from '../src/umami/reader.js';
 import type { WebsiteStats, WebsiteStatsFetcher } from '../src/umami/stats.js';
+
+export function jsonResponse(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  });
+}
+
+// The URL of the nth request a fetch mock was given, as text.
+export function requestedUrl(fetchMock: Mock<Fetch>, call = 0): string {
+  const input = fetchMock.mock.calls[call]?.[0];
+  return input instanceof Request ? input.url : (input?.toString() ?? '');
+}
 
 export function writeTempFile(name: string, content: string): string {
   const path = join(mkdtempSync(join(tmpdir(), 'analytics-reporting-mcp-')), name);
@@ -109,10 +125,20 @@ export const WINDOW_STATS: WebsiteStats = {
 // The report data of a server whose clock reads NOW, on 2026-12-14 in UTC.
 export const NOW = '2026-12-14T06:30:00.000Z';
 
-export function reportDataSource(
-  fetchStats: WebsiteStatsFetcher = () => Promise.resolve(WINDOW_STATS),
-): ReportDataSource {
-  return { sites: SITES, fetchStats, now: () => new Date(NOW) };
+// An Umami that answers every stats request with WINDOW_STATS, every list
+// with no rows and every event stats request with zeros, unless overridden.
+export function fakeUmami(overrides: Partial<UmamiReader> = {}): UmamiReader {
+  return {
+    stats: () => Promise.resolve(WINDOW_STATS),
+    metricRows: () => Promise.resolve({ rows: [], capped: false }),
+    eventValues: () => Promise.resolve([]),
+    eventStats: () => Promise.resolve({ events: 0, visitors: 0, visits: 0 }),
+    ...overrides,
+  };
+}
+
+export function reportDataSource(umami: UmamiReader = fakeUmami()): ReportDataSource {
+  return { sites: SITES, umami, now: () => new Date(NOW) };
 }
 
 // The period of a report whose last day is REPORT_TO.
@@ -120,16 +146,11 @@ export const REPORT_TO = '2026-12-13';
 export const REPORT_PERIOD_START = Date.UTC(2026, 10, 30);
 
 // The report data of example-org for the period ending REPORT_TO, collected
-// at NOW, with Umami answering through fetchStats.
-export function exampleReportData(fetchStats: WebsiteStatsFetcher): Promise<ReportData> {
+// at NOW, with Umami answering through umami.
+export function exampleReportData(umami: UmamiReader): Promise<ReportData> {
   const settings = SITES['example-org'];
   if (settings === undefined) throw new Error('SITES has no example-org');
-  return collectReportData(
-    { site: 'example-org', ...settings },
-    REPORT_TO,
-    fetchStats,
-    new Date(NOW),
-  );
+  return collectReportData({ site: 'example-org', ...settings }, REPORT_TO, umami, new Date(NOW));
 }
 
 // Answers the period with periodStats and every block with WINDOW_STATS.

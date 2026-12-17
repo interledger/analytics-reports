@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { visitorsChart } from '../src/render/template/charts.js';
 import type { ReportData } from '../src/report/reportData.js';
 import type { WebsiteStatsFetcher } from '../src/umami/stats.js';
-import { exampleReportData, REPORT_PERIOD_START, WINDOW_STATS } from './helpers.js';
+import { exampleReportData, fakeUmami, REPORT_PERIOD_START, WINDOW_STATS } from './helpers.js';
 
 // The 12 blocks have 1,000 visitors each, except the oldest, from June 15,
 // with 400; the period has 1,300.
@@ -21,7 +21,7 @@ let data: ReportData;
 let chart: string;
 
 beforeAll(async () => {
-  data = await exampleReportData(fetchStats);
+  data = await exampleReportData(fakeUmami({ stats: fetchStats }));
   chart = visitorsChart(data).toString();
 });
 
@@ -69,7 +69,9 @@ describe('visitorsChart', () => {
   });
 
   it('draws a chart with no visitors at all without dividing by zero', async () => {
-    const empty = await exampleReportData(() => Promise.resolve({ ...WINDOW_STATS, visitors: 0 }));
+    const empty = await exampleReportData(
+      fakeUmami({ stats: () => Promise.resolve({ ...WINDOW_STATS, visitors: 0 }) }),
+    );
 
     expect(visitorsChart(empty).toString()).not.toContain('NaN');
   });

@@ -9,7 +9,8 @@ import { createServerFactory } from './server.js';
 import { loadSettings, type Settings } from './settings.js';
 import { startHttpServer } from './transports/http.js';
 import { checkUmamiConnection } from './umami/connection.js';
-import { fetchWebsiteStats } from './umami/stats.js';
+import { MAX_PARALLEL_UMAMI_REQUESTS, withConcurrencyLimit } from './umami/concurrency.js';
+import { createUmamiReader } from './umami/reader.js';
 import { readServerVersion } from './version.js';
 
 const SHUTDOWN_SIGNALS = ['SIGINT', 'SIGTERM'] as const;
@@ -39,7 +40,7 @@ async function main(): Promise<void> {
     context: { catalog, lookbackDays: settings.context.lookbackDays },
     reportData: {
       sites: settings.sites,
-      fetchStats: (websiteId, range) => fetchWebsiteStats(settings.umami, websiteId, range),
+      umami: withConcurrencyLimit(createUmamiReader(settings.umami), MAX_PARALLEL_UMAMI_REQUESTS),
       now: () => new Date(),
     },
     reportInstructions,

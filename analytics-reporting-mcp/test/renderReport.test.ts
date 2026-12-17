@@ -15,6 +15,7 @@ import {
   silentLogger,
   WEBSITE_ID,
   WINDOW_STATS,
+  fakeUmami,
 } from './helpers.js';
 
 const VERSION = { name: 'analytics-reporting-mcp', version: '1.2.3' };
@@ -45,7 +46,7 @@ async function connectedClient(
     version: VERSION,
     checkUmamiConnection: () => Promise.reject(new Error('not used')),
     context: contextSource(),
-    reportData: reportDataSource(fetchStats),
+    reportData: reportDataSource(fakeUmami(fetchStats ? { stats: fetchStats } : {})),
     reportInstructions: REPORT_INSTRUCTIONS,
     renderer,
     logger: silentLogger,

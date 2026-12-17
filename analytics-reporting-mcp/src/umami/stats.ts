@@ -1,13 +1,11 @@
 import { z } from 'zod';
 import type { TimeRange } from '../report/windows.js';
 import type { UmamiSettings } from '../settings.js';
-import {
-  parseAnswer,
-  requestJson,
-  retryOnceIfTransient,
-  umamiErrorMessage,
-  type Fetch,
-} from './client.js';
+import type { Fetch } from './client.js';
+import { filterQuery, type UmamiFilters } from './filters.js';
+import { countSchema, readUmami } from './read.js';
+
+export { UmamiRequestError } from './read.js';
 
 export interface WebsiteStats {
   pageviews: number;
@@ -17,46 +15,48 @@ export interface WebsiteStats {
   totaltimeSeconds: number;
 }
 
-export type WebsiteStatsFetcher = (websiteId: string, range: TimeRange) => Promise<WebsiteStats>;
+export type WebsiteStatsFetcher = (
+  websiteId: string,
+  range: TimeRange,
+  filters?: UmamiFilters,
+) => Promise<WebsiteStats>;
 
-// A failed stats request. Its message is safe to show: it never holds the API key.
-export class UmamiRequestError extends Error {
-  override name = 'UmamiRequestError';
-}
-
-const count = z.number().int().nonnegative();
 // Umami also returns the figures of the range before, under `comparison`.
 // The report does not read them.
 const statsAnswerSchema = z.object({
-  pageviews: count,
-  visitors: count,
-  visits: count,
-  bounces: count,
-  totaltime: count,
+  pageviews: countSchema,
+  visitors: countSchema,
+  visits: countSchema,
+  bounces: countSchema,
+  totaltime: countSchema,
 });
 
-// GET /websites/:websiteId/stats for one time range. A server error, timeout
-// or network failure is retried once, so one hiccup among a report's parallel
-// requests does not fail the whole run.
+// GET /websites/:websiteId/stats for one time range. Only page filters
+// apply: with an event filter, Umami 3.5.1 answers zeros (see eventStats.ts).
 export async function fetchWebsiteStats(
   umami: UmamiSettings,
   websiteId: string,
   range: TimeRange,
+  filters?: UmamiFilters,
   fetchImpl: Fetch = fetch,
 ): Promise<WebsiteStats> {
-  const path = `websites/${encodeURIComponent(websiteId)}/stats`;
-  const query = { startAt: String(range.startAt), endAt: String(range.endAt) };
-  try {
-    const answer = await retryOnceIfTransient(() => requestJson(umami, path, fetchImpl, query));
-    const stats = parseAnswer(statsAnswerSchema, answer, `Umami answered ${path} without stats.`);
-    return {
-      pageviews: stats.pageviews,
-      visitors: stats.visitors,
-      visits: stats.visits,
-      bounces: stats.bounces,
-      totaltimeSeconds: stats.totaltime,
-    };
-  } catch (error) {
-    throw new UmamiRequestError(umamiErrorMessage(error, umami.timeoutMs));
-  }
+  const stats = await readUmami(
+    umami,
+    websiteId,
+    range,
+    {
+      endpoint: 'stats',
+      query: filterQuery(filters),
+      schema: statsAnswerSchema,
+      expected: 'stats',
+    },
+    fetchImpl,
+  );
+  return {
+    pageviews: stats.pageviews,
+    visitors: stats.visitors,
+    visits: stats.visits,
+    bounces: stats.bounces,
+    totaltimeSeconds: stats.totaltime,
+  };
 }

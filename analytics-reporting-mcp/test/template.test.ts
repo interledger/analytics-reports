@@ -5,7 +5,7 @@ import { html, trusted } from '../src/render/template/html.js';
 import { reportPage, type ReportPageInput } from '../src/render/template/reportPage.js';
 import type { ReportData } from '../src/report/reportData.js';
 import { resolve } from 'node:path';
-import { exampleReportData, periodFetcher, WINDOW_STATS } from './helpers.js';
+import { exampleReportData, fakeUmami, periodFetcher, WINDOW_STATS } from './helpers.js';
 
 const FIGURE = { path: 'traffic.changes.visitors.threeMonths.percentChange', figure: '+30.0%' };
 
@@ -39,9 +39,11 @@ let flagged: ReportData;
 let lowVolume: ReportData;
 
 beforeAll(async () => {
-  flagged = await exampleReportData(periodFetcher({ ...WINDOW_STATS, visitors: 1_300 }));
+  flagged = await exampleReportData(
+    fakeUmami({ stats: periodFetcher({ ...WINDOW_STATS, visitors: 1_300 }) }),
+  );
   const few = { pageviews: 80, visitors: 40, visits: 50, bounces: 20, totaltimeSeconds: 3_000 };
-  lowVolume = await exampleReportData(() => Promise.resolve(few));
+  lowVolume = await exampleReportData(fakeUmami({ stats: () => Promise.resolve(few) }));
 });
 
 function pageFor(input: Partial<ReportPageInput> = {}): string {
@@ -157,7 +159,9 @@ describe('reportPage', () => {
   });
 
   it('shows a drop with a down arrow and a minus sign', async () => {
-    const dropped = await exampleReportData(periodFetcher({ ...WINDOW_STATS, pageviews: 2_400 }));
+    const dropped = await exampleReportData(
+      fakeUmami({ stats: periodFetcher({ ...WINDOW_STATS, pageviews: 2_400 }) }),
+    );
 
     const tile = textOf(elementWithClass(pageFor({ data: dropped }), 'tile-pageviews', 'div'));
 

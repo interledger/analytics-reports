@@ -2,7 +2,7 @@
 // report item adds a section next to `traffic`.
 
 import { z } from 'zod';
-import type { WebsiteStatsFetcher } from '../umami/stats.js';
+import type { UmamiReader } from '../umami/reader.js';
 import { buildTrafficSection, trafficSectionSchema, type TrafficThresholds } from './traffic.js';
 import { baselineBlocks, reportWindows, windowTimeRange, type DateWindow } from './windows.js';
 
@@ -56,11 +56,12 @@ export interface ReportSite extends TrafficThresholds {
 export async function collectReportData(
   reportSite: ReportSite,
   to: string,
-  fetchStats: WebsiteStatsFetcher,
+  umami: UmamiReader,
   collectedAt: Date,
 ): Promise<ReportData> {
   const { period, blocks } = reportWindows(to);
-  const statsOf = (window: DateWindow) => fetchStats(reportSite.websiteId, windowTimeRange(window));
+  const statsOf = (window: DateWindow) =>
+    umami.stats(reportSite.websiteId, windowTimeRange(window));
   const [periodStats, blockStats] = await Promise.all([
     statsOf(period),
     Promise.all(blocks.map(async (window) => ({ window, stats: await statsOf(window) }))),
