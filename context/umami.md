@@ -13,11 +13,11 @@ How Umami counts visitors, and where its data has gaps. This applies to every si
 - **A visitor ID resets on the 1st of each month.** Someone who visits on 1 November and 20 November is one visitor. If they come back on 3 December, they're a new one. (`SALT_ROTATION` is unset, so Umami uses its monthly default.)
 - **A new IP address or browser makes a new visitor**, even within a month: another network, a VPN, another device.
 - **Visitor counts are estimates.** Ad blockers and privacy tools stop some visits from being recorded.
-- **Visits and views add up across periods. Visitors don't.** A returning visitor counts once in a window, so the visitors of a long window are fewer than the sum of its parts. That's why report baselines average 2-week blocks: see `analytics-reporting-mcp/src/report/traffic.ts`.
+- **Visits and views add up across periods. Visitors don't.** A returning visitor counts once in a window, so the visitors of a long window are fewer than the sum of its parts. That's why report baselines average 2-week blocks.
 
 ## When tracking began
 
-Umami returns zeros, not missing data, for days before a website was added. Report baselines average every 2-week block, empty ones included. So if tracking began inside a baseline, that baseline is too low and the change against it looks too high. The `blocks` list in `getReportData` shows each block; a block with 0 visits is before tracking began or during a gap. Say so rather than reading the change.
+Umami returns zeros, not missing data, for days before a website was added. Report baselines average every 2-week block, empty ones included. So if tracking began inside a baseline, that baseline is too low and the change against it looks too high. The `traffic.blocks` list in `getReportData` shows each block; a block with 0 visits is before tracking began or during a gap. Say so rather than reading the change.
 
 | Site | Tracking began (UTC) |
 | --- | --- |
