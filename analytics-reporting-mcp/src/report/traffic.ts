@@ -18,10 +18,19 @@
 import { z } from 'zod';
 import type { WebsiteStats } from '../umami/stats.js';
 import { flagAnomaly, type Anomaly } from './anomalies.js';
+import {
+  countChange,
+  percentChangeSchema,
+  pointChange,
+  pointChangeSchema,
+  rateChange,
+  roundToTenth,
+  type PercentChange,
+  type PointChange,
+} from './change.js';
 import { baselineBlocks, type DateWindow } from './windows.js';
 
 const PERCENT = 100;
-const TENTHS = 10;
 
 const figuresSchema = z.object({
   visitors: z.number().describe('Unique visitors, an estimate. Baselines: mean per block.'),
@@ -41,26 +50,6 @@ const figuresSchema = z.object({
     .number()
     .nullable()
     .describe('Time ÷ visits, in whole seconds. Null without visits.'),
-});
-
-const percentChangeSchema = z.object({
-  percentChange: z
-    .number()
-    .nullable()
-    .describe(
-      '(period − baseline) ÷ baseline × 100, 1 decimal. Null when low volume or no baseline.',
-    ),
-  lowVolume: z
-    .boolean()
-    .describe('A side is below the low-volume threshold: flag low volume, give no % change.'),
-});
-
-const pointChangeSchema = z.object({
-  pointChange: z
-    .number()
-    .nullable()
-    .describe('Period − baseline, in percentage points, 1 decimal. Null when low volume.'),
-  lowVolume: z.boolean().describe('A side has fewer visits than the low-volume threshold.'),
 });
 
 const anomalySchema = z
@@ -103,8 +92,6 @@ export const trafficSectionSchema = z.object({
 
 export type TrafficSection = z.infer<typeof trafficSectionSchema>;
 type Figures = z.infer<typeof figuresSchema>;
-type PercentChange = z.infer<typeof percentChangeSchema>;
-type PointChange = z.infer<typeof pointChangeSchema>;
 type Changes = TrafficSection['changes'];
 interface Baselines {
   threeMonths: Figures;
@@ -233,46 +220,6 @@ function againstEachBaseline<T extends PercentChange | PointChange>(
     sixMonths: changeAgainst(baselines.sixMonths),
   };
   return { ...changes, anomaly: flagAnomaly(changes, anomalyThreshold) };
-}
-
-function countChange(current: number, baseline: number, threshold: number): PercentChange {
-  if (current < threshold || baseline < threshold) {
-    return { percentChange: null, lowVolume: true };
-  }
-  return { percentChange: relativeChange(current, baseline), lowVolume: false };
-}
-
-function rateChange(
-  current: number | null,
-  baseline: number | null,
-  lowVolume: boolean,
-): PercentChange {
-  if (lowVolume || current === null || baseline === null) {
-    return { percentChange: null, lowVolume };
-  }
-  return { percentChange: relativeChange(current, baseline), lowVolume: false };
-}
-
-function pointChange(
-  current: number | null,
-  baseline: number | null,
-  lowVolume: boolean,
-): PointChange {
-  if (lowVolume || current === null || baseline === null) {
-    return { pointChange: null, lowVolume };
-  }
-  return { pointChange: roundToTenth(current - baseline), lowVolume: false };
-}
-
-function relativeChange(current: number, baseline: number): number | null {
-  return baseline === 0 ? null : roundToTenth(((current - baseline) / baseline) * PERCENT);
-}
-
-// Halves round away from zero, so −2.25 and +2.25 round to −2.3 and +2.3.
-// Math.round alone would give −2.2 and +2.3.
-function roundToTenth(value: number): number {
-  const rounded = Math.round(Math.abs(value) * TENTHS) / TENTHS;
-  return rounded === 0 ? 0 : Math.sign(value) * rounded;
 }
 
 function roundOrNull(value: number | null, round: (value: number) => number): number | null {
