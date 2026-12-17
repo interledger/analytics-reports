@@ -17,6 +17,8 @@ No More Manualytics turns a site's Umami analytics into a scheduled AI report fo
 5. `renderReport` fetches the figures again, checks every reference, rejects typed digits, then fills the template and prints a tagged PDF.
 6. Hermes posts the PDF to `#no-more-manualytics`.
 
+_TBD:_ once the skill in `frontend-assistants` points at it, Slack questions start with `getAnswerInstructions` (serves `prompts/answering-questions.md`).
+
 The profile, its skill and its MCP config live in `interledger/frontend-assistants`; deployment in `interledger/frontend-deploy`.
 
 Decisions so far:
@@ -31,6 +33,7 @@ analytics-reporting-mcp/  # MCP server for Umami data: TypeScript, Dockerfile, H
 .github/workflows/        # analytics-reporting-mcp checks (PRs) and release (main, or by hand)
 prompts/         # AI prompts, shipped in the MCP image
   biweekly-report.md             # Served by getReportInstructions
+  answering-questions.md         # Served by getAnswerInstructions
   interledger-org/
     newsletter-performance.md    # Newsletter brief; no tool serves it
 context/         # Shipped in the MCP image, served by getReportContext
