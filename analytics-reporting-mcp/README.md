@@ -2,7 +2,7 @@
 
 An MCP server that pulls the figures of the biweekly report from the Umami API and serves the [context files](../README.md#context-files) that explain them, and the prompt for writing the report. The agent gives all three to Claude, which writes the report's sections. `renderReport` then fills the PDF template with them and returns the PDF (see [How it works](../README.md#how-it-works)).
 
-> **Status:** the report covers its first section, `traffic` (the period against the 3- and 6-month baselines), end to end: figures, prompt, checks and PDF. The other report sections are not built yet.
+> **Status:** the report covers `traffic` (the period against the 3- and 6-month baselines) and `audience` (top countries and browser languages) end to end: figures, prompt, checks and PDF. The other report sections are not built yet.
 
 ## Tools
 
@@ -10,12 +10,12 @@ An MCP server that pulls the figures of the biweekly report from the Umami API a
 | --- | --- |
 | `isUmamiConnected` | Checks that the Umami API can be reached and accepts the configured API key. Returns `reachable`, `authenticated`, `apiUrl` and a one-line `message`. A failed check is a normal result, not an error. |
 | `getVersion` | Returns the server's `name` and `version`. A released image reports its release version. A local build reports `0.0.0-dev`. |
-| `getReportData` | Takes a `site` (a key of `sites` in the config file, for example `interledger-org`) and an optional `to`, the last day of the period (`YYYY-MM-DD`, UTC, before today; default yesterday). Returns the Umami figures of the report for the 14 days ending on `to`, with the changes against the 3- and 6-month baselines already worked out. See [Report data](#report-data). An unknown site, a period that is not over, or a failed Umami request is an error. |
+| `getReportData` | Takes a `site` (a key of `sites` in the config file, for example `interledger-org`) and an optional `to`, the last day of the period (`YYYY-MM-DD`, UTC, before today; default yesterday). Returns the Umami figures of the report for the 14 days ending on `to`, with the changes already worked out: traffic against the 3- and 6-month baselines, lists against the 3-month one. See [Report data](#report-data). An unknown site, a period that is not over, or a failed Umami request is an error. |
 | `getReportInstructions` | Takes nothing. Returns the prompt for writing the biweekly report, in Markdown: [`prompts/biweekly-report.md`](../prompts/biweekly-report.md). See [Prompts](#prompts). |
 | `renderReport` | Takes a `site`, `to` (required: copy `period.to` from `getReportData`) and the `sections` Claude wrote. Fetches the figures again, checks the sections against them, and returns the report as a tagged PDF: an embedded resource `report:///<site>/<to>.pdf` (`application/pdf`), plus a line with the file name and page count. See [Report PDF](#report-pdf). |
 | `getReportContext` | Takes a `site` (a folder of `context/`, for example `interledger-org`) and a reporting period (`from` and `to`, `YYYY-MM-DD`). Returns the context documents for that report, each with its whole text: the files for every site, the site's own files, and of the dated files (those with `sent_at`, such as newsletter issues) only the ones sent in the period or in the `context.lookbackDays` before it. An unknown site is an error that lists the known sites. |
 
-Every tool only reads. `getReportData` and `renderReport` each make 13 requests to `GET /websites/:websiteId/stats`, one for each 2-week window, and fails if any of them fails: a report is never built from part of its data. `isUmamiConnected` reads the current user (`GET /me`) with the API key. Only a reachable Umami that accepts the key answers with a user. The check does not follow redirects, so the key goes only to the configured URL.
+Every tool only reads. `getReportData` and `renderReport` each make 27 requests, at most 3 at a time: 13 to `GET /websites/:websiteId/stats`, one for each 2-week window, and 14 to `GET /websites/:websiteId/metrics/expanded`, countries and languages for the period and the 6 blocks of the 3-month baseline. Each fails if any request fails: a report is never built from part of its data. `isUmamiConnected` reads the current user (`GET /me`) with the API key. Only a reachable Umami that accepts the key answers with a user. The check does not follow redirects, so the key goes only to the configured URL.
 
 ## Report data
 
@@ -39,10 +39,15 @@ Every tool only reads. `getReportData` and `renderReport` each make 13 requests 
 | `traffic.changes.<metric>.<baseline>.lowVolume` | `true` when the period or the baseline is below the site's `lowVolumeThreshold` (for rates: its visits). The change is then `null`: report low volume, not a % |
 | `traffic.changes.<metric>.anomaly` | `up` or `down` when the change is at least the site's threshold against both baselines, in the same direction, and neither side is low volume; else `null`. The threshold is `anomalyThresholdPercent` (`anomalyThresholdPoints` for the bounce rate). The report explains only flagged metrics |
 | `traffic.blocks[]` | The raw Umami figures of each block, oldest first, so every baseline can be traced |
+| `audience.countries`, `audience.languages` | Lists: the top 5 countries and browser languages by visits. Each has a `total` (the period's visits) and `items[]` |
+| `<list>.items[i].label` / `.name` | The value as Umami records it (`DE`, `en`; `Unknown` when it has none), and its name for readers (`Germany`, `English`). Cite `name` in text |
+| `<list>.items[i].value` / `.sharePercent` | The period's visits, and their share of `total` in %, 1 decimal (`null` when `total` is 0) |
+| `<list>.items[i].typical` | The mean visits per block over the 6 blocks of the 3-month baseline, rounded; a block without the item counts as 0. `null` (no baseline) when a block predates tracking, or when Umami cut a block at its 500-row limit before the item |
+| `<list>.items[i].change` | `percentChange` against `typical`, with `lowVolume` as for traffic, and `noRecentHistory`: nothing in the 3-month blocks but some in the period, shown as "none in prior 3 months". Never "new": Umami has no publish dates, so an older item that came back looks the same. List changes are never flagged |
 
 Changes are worked out from the figures as returned (rounded), so a reader who redoes the arithmetic gets the same result. Halves round away from zero (−2.25 → −2.3). A change is also `null` when the baseline is 0.
 
-Each stats request is retried once, after 1 s, on a server error, timeout or network failure. A second failure, or any other failure, fails the call: a report is never built from part of its data.
+Each request is retried once, after 1 s, on a server error, timeout or network failure. A second failure, or any other failure, fails the call: a report is never built from part of its data.
 
 Windows before 2026-09-02 come from the old interledger.org site. Totals can be compared across that date; paths and events can't (see `context/interledger-org/intorg-analytics-guide.md`). Known gaps in the Umami data, and when each site's tracking began, are listed in [`context/umami.md`](../context/umami.md). Umami returns zeros for days before tracking began, and the baselines average them in.
 
@@ -66,7 +71,7 @@ Claude never sends a number. It sends `renderReport` three text sections, with e
 
 A rejection is an error whose text starts with `The sections were rejected.` and lists every problem, so the agent can fix them all and call again. Any other error (an unknown site, a period that is not over, a failed Umami request, a failed render) has another opening: the prompt tells the agent to stop on it and post no report.
 
-The page is HTML built by typed functions ([`src/render/template/`](src/render/template/)): an `html` tag escapes every value, so the LLM's text can never become markup. The template formats every figure from its path (`+12.3%`, `−4.0%`, `+1.2 pts`, `1,234`, `1m 23s`, `December 1, 2026`). The page has a summary, a tile per metric (each change with ▲/▼ **and** its sign, and a *Low volume* or *Unusual change* badge), the unusual changes, a chart of visitors per two weeks, a comparison table, the note, a fixed *How to read this report* text that states the flagging rule with the site's thresholds, and the notes on the figures.
+The page is HTML built by typed functions ([`src/render/template/`](src/render/template/)): an `html` tag escapes every value, so the LLM's text can never become markup. The template formats every figure from its path (`+12.3%`, `−4.0%`, `+1.2 pts`, `1,234`, `1m 23s`, `December 1, 2026`). The page has a summary, a tile per metric (each change with ▲/▼ **and** its sign, and a *Low volume* or *Unusual change* badge), the unusual changes, a chart of visitors per two weeks, a comparison table, the audience tables (each list with its share and change, *No baseline*, *None in prior 3 months* or *Low volume* instead of a change when it applies), the note, a fixed *How to read this report* text that states the flagging rule with the site's thresholds, and the notes on the figures.
 
 Headless Chromium prints the page to A4 ([`src/render/pdf.ts`](src/render/pdf.ts)). The PDF is tagged, with an outline from the headings and the page's reading order; the chart is an image with a description that gives every value. Each render starts its own browser and closes it afterwards, whatever happens. The page runs no JavaScript and every network request is blocked: the stylesheet, the Poppins fonts and the logo in [`assets/`](assets/) are inlined, and the server reads them once, when it starts. A render that takes longer than `renderer.timeoutMs` fails.
 
@@ -97,7 +102,7 @@ The server reads two YAML files when it starts. It refuses to start if either fi
 
 These two paths are the only environment variables the server reads ([`.env.example`](.env.example)). The tests also read `BROWSER_PATH` (see [Test](#test)). `config.yaml`, `secrets.yaml` and `.env` are gitignored.
 
-`umami.apiUrl` must use `https`. Plain `http` is allowed only for `localhost`, `127.0.0.1` and `[::1]`, because the API key is sent to this URL. It must not hold credentials (`user:password@`). If Umami answers with a redirect, set `apiUrl` to the final URL.
+`umami.apiUrl` must use `https`. Plain `http` is allowed only for `localhost`, `127.0.0.1` and `[::1]`, because the API key is sent to this URL. It must not hold credentials (`user:password@`). If Umami answers with a redirect, set `apiUrl` to the final URL. `umami.timeoutMs` (default 30000) is how long one Umami request may take. A report sends its requests 3 at a time, and under load one can take over 20 s.
 
 `sites` lists the sites the reports cover, by the name of their folder in the context folder (for example `interledger-org`). Each has a `websiteId`, the site's website ID in Umami (Settings → Websites), an optional `displayName` that the report shows (for example `interledger.org`; without it, the site key), a `lowVolumeThreshold` (default 100), and the anomaly thresholds `anomalyThresholdPercent` (default 20) and `anomalyThresholdPoints` (default 5, for the bounce rate), each above 0. `sites` is required: the server refuses to start without at least one site, or when a site has no folder in the context folder.
 
@@ -205,7 +210,14 @@ src/
   render/template/        # The HTML page, charts, the escaping html tag, the asset loader
   umami/client.ts         # Requests to the Umami API, and errors that never show the API key
   umami/connection.ts     # The Umami connection check
+  umami/read.ts           # One report request: retry, answer check, safe error
   umami/stats.ts          # GET /websites/:id/stats for one time range
+  umami/metrics.ts        # GET /websites/:id/metrics/expanded: one row per country, path, …
+  umami/eventData.ts      # GET /websites/:id/event-data/values: events per property value
+  umami/eventStats.ts     # GET /websites/:id/events/stats: events and the visitors who fired them
+  umami/filters.ts        # Path, event and event-property filters as query parameters
+  umami/reader.ts         # Every Umami read of a report, bound to one Umami
+  umami/concurrency.ts    # Caps the requests in flight
   transports/http.ts      # Streamable HTTP server, /mcp and /healthz
 assets/                   # Report stylesheet, Poppins fonts (with their licence) and logo, inlined at start-up
 test/                     # Vitest unit tests

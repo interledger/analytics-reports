@@ -6,7 +6,7 @@ import {
   type WebsiteStats,
   type WebsiteStatsFetcher,
 } from '../src/umami/stats.js';
-import { WEBSITE_ID, WINDOW_STATS } from './helpers.js';
+import { fakeUmami, WEBSITE_ID, WINDOW_STATS } from './helpers.js';
 
 const SITE = {
   site: 'example-org',
@@ -40,7 +40,7 @@ describe('collectReportData', () => {
   it('asks for the period and the 12 blocks before it, for the site', async () => {
     const fetcher = recordingFetcher();
 
-    await collectReportData(SITE, '2026-12-13', fetcher, COLLECTED_AT);
+    await collectReportData(SITE, '2026-12-13', fakeUmami({ stats: fetcher }), COLLECTED_AT);
 
     expect(fetcher.requests).toHaveLength(13);
     expect(fetcher.requests.map(([websiteId]) => websiteId)).toEqual(Array(13).fill(WEBSITE_ID));
@@ -53,7 +53,12 @@ describe('collectReportData', () => {
   });
 
   it('describes the period and its baselines', async () => {
-    const data = await collectReportData(SITE, '2026-12-13', recordingFetcher(), COLLECTED_AT);
+    const data = await collectReportData(
+      SITE,
+      '2026-12-13',
+      fakeUmami({ stats: recordingFetcher() }),
+      COLLECTED_AT,
+    );
 
     expect(data).toMatchObject({
       site: 'example-org',
@@ -72,7 +77,7 @@ describe('collectReportData', () => {
     const data = await collectReportData(
       { ...SITE, displayName: 'example.org' },
       '2026-12-13',
-      recordingFetcher(),
+      fakeUmami({ stats: recordingFetcher() }),
       COLLECTED_AT,
     );
 
@@ -80,13 +85,23 @@ describe('collectReportData', () => {
   });
 
   it('names the site by its key when it has no display name', async () => {
-    const data = await collectReportData(SITE, '2026-12-13', recordingFetcher(), COLLECTED_AT);
+    const data = await collectReportData(
+      SITE,
+      '2026-12-13',
+      fakeUmami({ stats: recordingFetcher() }),
+      COLLECTED_AT,
+    );
 
     expect(data.siteName).toBe('example-org');
   });
 
   it('puts the period figures and the blocks in the traffic section', async () => {
-    const data = await collectReportData(SITE, '2026-12-13', recordingFetcher(), COLLECTED_AT);
+    const data = await collectReportData(
+      SITE,
+      '2026-12-13',
+      fakeUmami({ stats: recordingFetcher() }),
+      COLLECTED_AT,
+    );
 
     expect(data.traffic.period).toMatchObject(PERIOD_STATS);
     expect(data.traffic.threeMonths).toMatchObject(WINDOW_STATS);
@@ -101,7 +116,7 @@ describe('collectReportData', () => {
     const data = await collectReportData(
       { ...SITE, lowVolumeThreshold: 1_000_000 },
       '2026-12-13',
-      recordingFetcher(),
+      fakeUmami({ stats: recordingFetcher() }),
       COLLECTED_AT,
     );
 
@@ -115,7 +130,12 @@ describe('collectReportData', () => {
     // The period has about 8 times the visitors of each block, and a bounce
     // rate 29 points higher.
     const collect = (thresholds: object) =>
-      collectReportData({ ...SITE, ...thresholds }, '2026-12-13', recordingFetcher(), COLLECTED_AT);
+      collectReportData(
+        { ...SITE, ...thresholds },
+        '2026-12-13',
+        fakeUmami({ stats: recordingFetcher() }),
+        COLLECTED_AT,
+      );
 
     const low = await collect({ anomalyThresholdPercent: 20, anomalyThresholdPoints: 5 });
     const high = await collect({ anomalyThresholdPercent: 1_000, anomalyThresholdPoints: 30 });
@@ -126,6 +146,46 @@ describe('collectReportData', () => {
     expect(high.traffic.changes.bounceRatePercent.anomaly).toBeNull();
   });
 
+  it('collects the audience section', async () => {
+    const umami = fakeUmami({
+      stats: recordingFetcher(),
+      metricRows: (_websiteId, _range, query) =>
+        Promise.resolve({
+          rows:
+            query.type === 'country'
+              ? [
+                  {
+                    label: 'DE',
+                    pageviews: 900,
+                    visitors: 300,
+                    visits: 400,
+                    bounces: 0,
+                    totaltimeSeconds: 0,
+                  },
+                ]
+              : [],
+          capped: false,
+        }),
+    });
+
+    const data = await collectReportData(SITE, '2026-12-13', umami, COLLECTED_AT);
+
+    expect(data.audience.countries.items).toEqual([
+      expect.objectContaining({ label: 'DE', name: 'Germany', value: 400 }),
+    ]);
+    expect(data.audience.languages.items).toEqual([]);
+  });
+
+  it('fails the whole report when one list request fails', async () => {
+    const failure = new UmamiRequestError('Umami did not answer within 1000 ms.');
+    const umami = fakeUmami({
+      stats: recordingFetcher(),
+      metricRows: () => Promise.reject(failure),
+    });
+
+    await expect(collectReportData(SITE, '2026-12-13', umami, COLLECTED_AT)).rejects.toBe(failure);
+  });
+
   it('fails the whole report when one request fails', async () => {
     const failure = new UmamiRequestError('Umami did not answer within 1000 ms.');
     const fetcher: WebsiteStatsFetcher = (_websiteId, range) =>
@@ -133,8 +193,8 @@ describe('collectReportData', () => {
         ? Promise.reject(failure)
         : Promise.resolve(WINDOW_STATS);
 
-    await expect(collectReportData(SITE, '2026-12-13', fetcher, COLLECTED_AT)).rejects.toBe(
-      failure,
-    );
+    await expect(
+      collectReportData(SITE, '2026-12-13', fakeUmami({ stats: fetcher }), COLLECTED_AT),
+    ).rejects.toBe(failure);
   });
 });

@@ -9,6 +9,8 @@ import type { ServerVersion } from '../../version.js';
 import type { ResolvedSections, ResolvedText } from '../figureReferences.js';
 import { formatFigure } from '../format.js';
 import type { TrafficMetric } from '../sections.js';
+import { withArrow } from './arrow.js';
+import { audience } from './audience.js';
 import { visitorsChart } from './charts.js';
 import { html, trusted, type SafeHtml } from './html.js';
 
@@ -63,6 +65,7 @@ ${keyFigures(data)}
 ${anomalies(data, sections)}
 ${chart(data)}
 ${comparisonTable(data)}
+${audience(data)}
 ${trafficNote(sections)}
 ${howToRead(thresholds)}
 </main>
@@ -179,6 +182,7 @@ function howToRead(thresholds: TrafficThresholds): SafeHtml {
 <p>Each figure for the two weeks is compared with a typical two weeks: the average of the two-week blocks over the last three months, and over the last six months.</p>
 <p>A change is flagged as unusual only when it is at least ${percent} (${points} for bounce rate) against both the three-month and the six-month typical two weeks, in the same direction.</p>
 <p>A change is low volume, and never flagged, when either side has fewer than ${lowVolume} of the metric (fewer than ${lowVolume} visits, for bounce rate and visit duration). With so few, a change is noise, so the report gives none.</p>
+<p>Lists compare each item with a typical two weeks over the last three months. An item with none in that time (no visits, views or clicks) is marked 'none in prior 3 months': it may be new, or an older item that came back.</p>
 </section>`;
 }
 
@@ -190,16 +194,12 @@ function footer(data: ReportData, version: ServerVersion): SafeHtml {
 </footer>`;
 }
 
-// The signed change, with an arrow for its direction. The arrow is hidden
-// from screen readers: the sign says the same.
+// The signed change, with an arrow for its direction.
 function changeLine(metric: TrafficMetric, baseline: Baseline, change: Change): SafeHtml {
   if (change.lowVolume) return html`low volume`;
   const value = changeValue(change);
   if (value === null) return html`no baseline`;
-  const figure = formatFigure(changePath(metric, baseline, change), value);
-  if (value > 0) return html`<span aria-hidden="true">▲</span> ${figure}`;
-  if (value < 0) return html`<span aria-hidden="true">▼</span> ${figure}`;
-  return html`${figure}`;
+  return withArrow(value, formatFigure(changePath(metric, baseline, change), value));
 }
 
 function periodValue(data: ReportData, metric: TrafficMetric): string {

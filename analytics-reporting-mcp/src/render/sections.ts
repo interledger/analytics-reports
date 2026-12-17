@@ -15,7 +15,8 @@ export const MAX_WORDS = { summaryBullet: 25, explanation: 60, trafficNote: 60 }
 
 const TEXT_RULES =
   'Each figure is a placeholder, {{path}}, with its path in the getReportData output, ' +
-  'leading to a number or date that is not null. No digit or brace outside a placeholder.';
+  "leading to a number, a date or a label (a list item's label or name) that is not null. " +
+  'No digit or brace outside a placeholder.';
 
 export const trafficMetricSchema = trafficSectionSchema.shape.changes
   .keyof()
@@ -27,7 +28,8 @@ export const sectionsSchema = z.object({
     .describe(
       `${String(SUMMARY_BULLETS.min)} to ${String(SUMMARY_BULLETS.max)} bullets, at most ` +
         `${String(MAX_WORDS.summaryBullet)} words each: the most important things about the ` +
-        `two weeks, flagged metrics first. ${TEXT_RULES}`,
+        `two weeks, flagged metrics first. May cite a list item that matters, by its name ` +
+        `({{…items.<i>.name}}). ${TEXT_RULES}`,
     ),
   anomalies: z
     .array(

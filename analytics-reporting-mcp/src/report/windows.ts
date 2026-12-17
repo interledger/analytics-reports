@@ -58,6 +58,17 @@ export function baselineBlocks<T>(blocks: readonly T[]): Baselines<T> {
   return { threeMonths: blocks.slice(-THREE_MONTH_BLOCKS), sixMonths: blocks };
 }
 
+export interface ListWindows {
+  period: DateWindow;
+  /** The THREE_MONTH_BLOCKS blocks before the period, oldest first. */
+  threeMonthBlocks: readonly DateWindow[];
+}
+
+// The windows of a list: lists compare against the 3-month baseline only.
+export function listWindows(windows: ReportWindows): ListWindows {
+  return { period: windows.period, threeMonthBlocks: baselineBlocks(windows.blocks).threeMonths };
+}
+
 export function windowTimeRange(window: DateWindow): TimeRange {
   return {
     startAt: Date.parse(window.from),

@@ -173,7 +173,7 @@ The pipeline has three parts. Set them up in this order:
 [`analytics-reporting-mcp/`](analytics-reporting-mcp/) is a TypeScript MCP server that pulls the report's figures from the Umami API and renders the PDF report from a predefined template. It has six tools:
 
 - **`getReportInstructions`:** the prompt for writing the biweekly report
-- **`getReportData`:** the figures of the biweekly report for a site (so far its `traffic` section)
+- **`getReportData`:** the figures of the biweekly report for a site (so far its `traffic` and `audience` sections)
 - **`getReportContext`:** the context files for a site and reporting period
 - **`renderReport`:** checks the report's sections against the figures and returns the report as a PDF
 - **`isUmamiConnected`:** checks that Umami can be reached and accepts the credentials

@@ -2,7 +2,13 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { checkSections } from '../src/render/figureReferences.js';
 import type { Sections } from '../src/render/sections.js';
 import type { ReportData } from '../src/report/reportData.js';
-import { contextSource, exampleReportData, periodFetcher, WINDOW_STATS } from './helpers.js';
+import {
+  contextSource,
+  exampleReportData,
+  fakeUmami,
+  periodFetcher,
+  WINDOW_STATS,
+} from './helpers.js';
 
 const NEWSLETTER_PATH = 'example-org/newsletter/2026-11.md';
 
@@ -45,7 +51,7 @@ function withFirstBullet(bullet: string): Sections {
 }
 
 beforeAll(async () => {
-  data = await exampleReportData(fetchStats);
+  data = await exampleReportData(fakeUmami({ stats: fetchStats }));
 });
 
 describe('checkSections', () => {
@@ -200,6 +206,49 @@ describe('checkSections', () => {
   ])('limits %s to %d words', (field, limit, sectionsWith) => {
     expect(problemsOf(sectionsWith(words(limit)))).toEqual([]);
     expect(problemsOf(sectionsWith(words(limit + 1)))).toEqual([expect.stringContaining(field)]);
+  });
+
+  describe('with a list in the data', () => {
+    const country = {
+      label: 'DE',
+      name: 'Germany',
+      value: 520,
+      sharePercent: 41.6,
+      typical: 400,
+      change: { percentChange: 30, lowVolume: false, noRecentHistory: false },
+    };
+
+    // Built by hand: the audience section comes in a later task.
+    function checkWithList(bullet: string) {
+      const withList = {
+        ...data,
+        audience: { countries: { total: 1_250, items: [country] } },
+      } as ReportData;
+      return checkSections(withFirstBullet(bullet), withList, context);
+    }
+
+    it('resolves a placeholder to a label', () => {
+      const result = checkWithList(
+        '{{audience.countries.items.0.name}} led visits, with {{audience.countries.items.0.sharePercent}}.',
+      );
+
+      expect(result.ok && result.sections.summary[0]).toEqual([
+        { path: 'audience.countries.items.0.name', figure: 'Germany' },
+        { text: ' led visits, with ' },
+        { path: 'audience.countries.items.0.sharePercent', figure: '41.6%' },
+        { text: '.' },
+      ]);
+    });
+
+    it('rejects a placeholder to a flag, which the report cannot show', () => {
+      const result = checkWithList('{{audience.countries.items.0.change.noRecentHistory}} here.');
+
+      expect(result.ok ? [] : result.problems).toEqual([
+        expect.stringContaining(
+          '{{audience.countries.items.0.change.noRecentHistory}}: the report cannot show this value.',
+        ),
+      ]);
+    });
   });
 
   it('lists every problem in one result', () => {

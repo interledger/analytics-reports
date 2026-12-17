@@ -7,12 +7,13 @@ import type { CallToolResult } from '@modelcontextprotocol/server';
 import { collectReportData, type ReportData, type ReportSite } from '../report/reportData.js';
 import { addDays, todayUtc } from '../report/windows.js';
 import type { SiteSettings, SitesSettings } from '../settings.js';
-import { UmamiRequestError, type WebsiteStatsFetcher } from '../umami/stats.js';
+import type { UmamiReader } from '../umami/reader.js';
+import { UmamiRequestError } from '../umami/stats.js';
 import { errorResult } from './result.js';
 
 export interface ReportDataSource {
   sites: SitesSettings;
-  fetchStats: WebsiteStatsFetcher;
+  umami: UmamiReader;
   /** The current time. A call reads it once: for today's date and for collectedAt. */
   now: () => Date;
 }
@@ -54,7 +55,7 @@ export async function collectReport(
 ): Promise<Outcome<ReportData>> {
   try {
     const { reportSite, lastDay, now } = request;
-    const data = await collectReportData(reportSite, lastDay, source.fetchStats, now);
+    const data = await collectReportData(reportSite, lastDay, source.umami, now);
     return { ok: true, value: data };
   } catch (error) {
     if (error instanceof UmamiRequestError) {

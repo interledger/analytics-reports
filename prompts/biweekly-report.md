@@ -62,6 +62,25 @@ When you write about them:
   visit duration means visitors stayed longer.
 - The template prints `notes`; don't repeat them.
 
+## How to read the lists
+
+`audience` holds lists: the top countries and browser languages, by
+visits. The template prints each list as a table, so don't repeat them.
+
+- Cite a list item only if it matters for the summary. Name it by its
+  `name` placeholder, such as `{{audience.countries.items.0.name}}`, and
+  give its `value`, `sharePercent` or change as placeholders too.
+- Each item is compared with a typical two weeks over the last three
+  months. Never call a list change unusual: lists are never flagged.
+- `noRecentHistory: true` means "none in prior 3 months": no visits, views
+  or clicks (by the list's measure) in the last three months. Never call
+  such an item new or newly published: it may be an older item that came
+  back.
+- `lowVolume: true`, or a `null` `typical` (no baseline): never describe
+  the change.
+- A browser language is the browser's setting, not the language of the
+  page the visitor read.
+
 ## Explaining a change
 
 - Explain a flagged metric only with a document from `getReportContext`:
@@ -91,8 +110,9 @@ number in the report can be traced:
 Visitors rose {{traffic.changes.visitors.threeMonths.percentChange}} against a typical two weeks over the last three months.
 ```
 
-- The path must lead to a single value: a number or a date. Never to an
-  object, and never to a `null` value.
+- The path must lead to a single value: a number, a date or a list
+  item's `label` or `name`. Never to an object, a `true`/`false` flag or
+  a `null` value.
 - Bounce rate is already a percentage, so its change is in points, not
   percent: `{{traffic.changes.bounceRatePercent.threeMonths.pointChange}}`.
   Every other metric's change is a `percentChange`.
@@ -122,7 +142,8 @@ the shape, the number of bullets and the word limits. What goes in each:
 
 - **`summary`**: the most important things a reader should know about the
   two weeks, flagged metrics first. If nothing is flagged, say traffic was
-  in line with a typical two weeks.
+  in line with a typical two weeks. A list item may earn a bullet when it
+  stands out (see **How to read the lists**).
 - **`anomalies`**: one entry per flagged metric. Say what changed against
   both baselines and what it coincides with (see **Explaining a change**).
 - **`trafficNote`**: anything a reader needs to read the figures fairly:

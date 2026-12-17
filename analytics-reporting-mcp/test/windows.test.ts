@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addDays,
   baselineBlocks,
+  listWindows,
   PERIOD_DAYS,
   reportWindows,
   SIX_MONTH_BLOCKS,
@@ -80,5 +81,16 @@ describe('windowTimeRange', () => {
 describe('todayUtc', () => {
   it('is the UTC date, whatever the local time zone', () => {
     expect(todayUtc(new Date('2026-12-14T23:30:00-05:00'))).toBe('2026-12-15');
+  });
+});
+
+describe('listWindows', () => {
+  it('gives the period and the last 6 of the 12 blocks, oldest first', () => {
+    const { period, threeMonthBlocks } = listWindows(reportWindows('2026-12-13'));
+
+    expect(period).toEqual({ from: '2026-11-30', to: '2026-12-13' });
+    expect(threeMonthBlocks).toHaveLength(6);
+    expect(threeMonthBlocks[0]).toEqual({ from: '2026-09-07', to: '2026-09-20' });
+    expect(threeMonthBlocks.at(-1)).toEqual({ from: '2026-11-16', to: '2026-11-29' });
   });
 });

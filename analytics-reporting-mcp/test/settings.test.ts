@@ -42,7 +42,7 @@ describe('loadSettings', () => {
       },
       umami: {
         apiUrl: 'https://umami.example.com/api',
-        timeoutMs: 10_000,
+        timeoutMs: 30_000,
         apiKey: 'not-a-real-key',
       },
     });

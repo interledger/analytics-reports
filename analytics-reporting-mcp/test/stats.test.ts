@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RETRY_DELAY_MS } from '../src/umami/client.js';
 import type { Fetch } from '../src/umami/connection.js';
 import { fetchWebsiteStats, UmamiRequestError } from '../src/umami/stats.js';
-import { umamiSettings, WEBSITE_ID } from './helpers.js';
+import { jsonResponse, requestedUrl, umamiSettings, WEBSITE_ID } from './helpers.js';
 
 const RANGE = { startAt: Date.UTC(2026, 10, 30), endAt: Date.UTC(2026, 11, 14) - 1 };
 
@@ -15,13 +15,6 @@ const STATS_ANSWER = {
   totaltime: 936_240,
   comparison: { pageviews: 1, visitors: 1, visits: 1, bounces: 1, totaltime: 1 },
 };
-
-function jsonResponse(status: number, body: unknown): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { 'content-type': 'application/json' },
-  });
-}
 
 // Headers arrived, then the connection closed: Node's fetch rejects the body
 // read with TypeError('terminated').
@@ -36,7 +29,7 @@ function responseClosedWhileRead(): Response {
 
 async function failureOf(fetchMock: Fetch): Promise<UmamiRequestError> {
   try {
-    await fetchWebsiteStats(umamiSettings, WEBSITE_ID, RANGE, fetchMock);
+    await fetchWebsiteStats(umamiSettings, WEBSITE_ID, RANGE, undefined, fetchMock);
   } catch (error) {
     if (error instanceof UmamiRequestError) {
       return error;
@@ -50,7 +43,7 @@ describe('fetchWebsiteStats', () => {
   it('asks Umami for the stats of the website in the time range, with the API key', async () => {
     const fetchMock = vi.fn<Fetch>().mockResolvedValueOnce(jsonResponse(200, STATS_ANSWER));
 
-    await fetchWebsiteStats(umamiSettings, WEBSITE_ID, RANGE, fetchMock);
+    await fetchWebsiteStats(umamiSettings, WEBSITE_ID, RANGE, undefined, fetchMock);
 
     const [input, init] = fetchMock.mock.calls[0] ?? [];
     const url = input instanceof Request ? input.url : (input?.toString() ?? '');
@@ -62,10 +55,21 @@ describe('fetchWebsiteStats', () => {
     expect(init?.redirect).toBe('manual');
   });
 
+  it('adds the filters to the request', async () => {
+    const fetchMock = vi.fn<Fetch>().mockResolvedValueOnce(jsonResponse(200, STATS_ANSWER));
+
+    await fetchWebsiteStats(umamiSettings, WEBSITE_ID, RANGE, { path: 'c./grant/' }, fetchMock);
+
+    expect(requestedUrl(fetchMock)).toBe(
+      `https://umami.example.com/api/websites/${WEBSITE_ID}/stats` +
+        `?startAt=${String(RANGE.startAt)}&endAt=${String(RANGE.endAt)}&path=c.%2Fgrant%2F`,
+    );
+  });
+
   it('returns the figures of the range, without the comparison', async () => {
     const fetchMock = vi.fn<Fetch>().mockResolvedValueOnce(jsonResponse(200, STATS_ANSWER));
 
-    const stats = await fetchWebsiteStats(umamiSettings, WEBSITE_ID, RANGE, fetchMock);
+    const stats = await fetchWebsiteStats(umamiSettings, WEBSITE_ID, RANGE, undefined, fetchMock);
 
     expect(stats).toEqual({
       pageviews: 20_957,
@@ -122,7 +126,7 @@ describe('fetchWebsiteStats', () => {
         .mockResolvedValueOnce(jsonResponse(200, STATS_ANSWER));
 
       const stats = await afterRetryDelay(
-        fetchWebsiteStats(umamiSettings, WEBSITE_ID, RANGE, fetchMock),
+        fetchWebsiteStats(umamiSettings, WEBSITE_ID, RANGE, undefined, fetchMock),
       );
 
       expect(stats.visits).toBe(11_703);
@@ -137,7 +141,7 @@ describe('fetchWebsiteStats', () => {
         .mockResolvedValueOnce(jsonResponse(200, STATS_ANSWER));
 
       const stats = await afterRetryDelay(
-        fetchWebsiteStats(umamiSettings, WEBSITE_ID, RANGE, fetchMock),
+        fetchWebsiteStats(umamiSettings, WEBSITE_ID, RANGE, undefined, fetchMock),
       );
 
       expect(stats.visits).toBe(11_703);
@@ -150,7 +154,7 @@ describe('fetchWebsiteStats', () => {
         .mockResolvedValueOnce(jsonResponse(200, STATS_ANSWER));
 
       const stats = await afterRetryDelay(
-        fetchWebsiteStats(umamiSettings, WEBSITE_ID, RANGE, fetchMock),
+        fetchWebsiteStats(umamiSettings, WEBSITE_ID, RANGE, undefined, fetchMock),
       );
 
       expect(stats.visits).toBe(11_703);

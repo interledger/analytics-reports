@@ -14,6 +14,7 @@ import {
   REPORT_INSTRUCTIONS,
   reportDataSource,
   WEBSITE_ID,
+  fakeUmami,
 } from './helpers.js';
 
 const VERSION = { name: 'analytics-reporting-mcp', version: '1.2.3' };
@@ -183,7 +184,10 @@ describe('MCP server', () => {
       bounces: 0,
       totaltimeSeconds: 0,
     });
-    const client = await connectedClient(undefined, reportDataSource(fetchStats));
+    const client = await connectedClient(
+      undefined,
+      reportDataSource(fakeUmami({ stats: fetchStats })),
+    );
     const result = await client.callTool({
       name: 'getReportData',
       arguments: { site: 'example-org' },
@@ -228,7 +232,10 @@ describe('MCP server', () => {
     const fetchStats = vi
       .fn<WebsiteStatsFetcher>()
       .mockRejectedValue(new UmamiRequestError('Umami did not answer within 1000 ms.'));
-    const client = await connectedClient(undefined, reportDataSource(fetchStats));
+    const client = await connectedClient(
+      undefined,
+      reportDataSource(fakeUmami({ stats: fetchStats })),
+    );
     const result = await client.callTool({
       name: 'getReportData',
       arguments: { site: 'example-org', to: '2026-12-13' },
@@ -244,7 +251,10 @@ describe('MCP server', () => {
 
   it('fails getReportData on an error that is not an Umami request error', async () => {
     const fetchStats = vi.fn<WebsiteStatsFetcher>().mockRejectedValue(new Error('bug'));
-    const client = await connectedClient(undefined, reportDataSource(fetchStats));
+    const client = await connectedClient(
+      undefined,
+      reportDataSource(fakeUmami({ stats: fetchStats })),
+    );
     const result = await client.callTool({
       name: 'getReportData',
       arguments: { site: 'example-org', to: '2026-12-13' },
