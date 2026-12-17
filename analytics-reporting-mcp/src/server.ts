@@ -1,7 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import type { Logger } from './logger.js';
 import { registerContextResources } from './resources/context.js';
-import { registerGetAnswerInstructions } from './tools/getAnswerInstructions.js';
 import { registerGetReportContext, type ReportContextSource } from './tools/getReportContext.js';
 import { registerGetReportData, type ReportDataSource } from './tools/getReportData.js';
 import { registerGetReportInstructions } from './tools/getReportInstructions.js';
@@ -17,8 +16,6 @@ export interface ServerDependencies {
   reportData: ReportDataSource;
   /** The report prompt, in Markdown, read at start-up. */
   reportInstructions: string;
-  /** The answer prompt, in Markdown, read at start-up. */
-  answerInstructions: string;
   /** The report page's assets and the PDF printer. */
   renderer: ReportRenderer;
   logger: Logger;
@@ -36,7 +33,6 @@ function createMcpServer({
   context,
   reportData,
   reportInstructions,
-  answerInstructions,
   renderer,
   logger,
 }: ServerDependencies): McpServer {
@@ -46,7 +42,6 @@ function createMcpServer({
   registerGetReportContext(server, context, logger);
   registerGetReportData(server, reportData, logger);
   registerGetReportInstructions(server, reportInstructions, logger);
-  registerGetAnswerInstructions(server, answerInstructions, logger);
   registerRenderReport(server, { reportData, context, renderer, version }, logger);
   registerContextResources(server, context.catalog, logger);
   return server;

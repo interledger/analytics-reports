@@ -6,7 +6,6 @@ import type { TimeRange } from '../src/report/windows.js';
 import { SECTIONS_REJECTED } from '../src/tools/renderReport.js';
 import { UmamiRequestError, type WebsiteStatsFetcher } from '../src/umami/stats.js';
 import {
-  ANSWER_INSTRUCTIONS,
   connectClient,
   contextSource,
   FAKE_PDF,
@@ -49,7 +48,6 @@ async function connectedClient(
     context: contextSource(),
     reportData: reportDataSource(fakeUmami(fetchStats ? { stats: fetchStats } : {})),
     reportInstructions: REPORT_INSTRUCTIONS,
-    answerInstructions: ANSWER_INSTRUCTIONS,
     renderer,
     logger: silentLogger,
   });

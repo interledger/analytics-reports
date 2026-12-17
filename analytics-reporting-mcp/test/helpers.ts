@@ -73,12 +73,6 @@ export const CONTEXT_FILES: Record<string, string> = {
 };
 
 export const REPORT_INSTRUCTIONS = '# Biweekly report\n\nWrite the report.\n';
-export const ANSWER_INSTRUCTIONS = '# Answering questions\n\nAnswer the question.\n';
-
-export const PROMPT_FILES: Record<string, string> = {
-  'biweekly-report.md': REPORT_INSTRUCTIONS,
-  'answering-questions.md': ANSWER_INSTRUCTIONS,
-};
 
 export function contextSource(lookbackDays = 31): ReportContextSource {
   return { catalog: loadContextCatalog(writeTempTree(CONTEXT_FILES)), lookbackDays };
