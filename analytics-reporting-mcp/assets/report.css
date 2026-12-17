@@ -262,6 +262,28 @@ section {
   border-bottom: 1.5pt solid var(--heading);
 }
 
+/* Ranked lists: comparison table styles, one table after another. Long
+   labels (page paths) wrap rather than widen the table. */
+
+.ranked-list {
+  break-inside: avoid;
+}
+
+.ranked-list + .ranked-list,
+.ranked-list + .list-empty,
+.list-empty + .ranked-list {
+  margin-top: 10pt;
+}
+
+.ranked-list th[scope='row'] {
+  overflow-wrap: anywhere;
+}
+
+.list-empty {
+  color: var(--muted);
+  font-size: 9pt;
+}
+
 /* Notes and footer */
 
 .how-to-read {

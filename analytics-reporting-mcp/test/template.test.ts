@@ -4,6 +4,7 @@ import { loadReportAssets } from '../src/render/template/assets.js';
 import { html, trusted } from '../src/render/template/html.js';
 import { reportPage, type ReportPageInput } from '../src/render/template/reportPage.js';
 import type { ReportData } from '../src/report/reportData.js';
+import type { MetricRow } from '../src/umami/metrics.js';
 import { resolve } from 'node:path';
 import { exampleReportData, fakeUmami, periodFetcher, WINDOW_STATS } from './helpers.js';
 
@@ -37,6 +38,12 @@ const VERSION = { name: 'analytics-reporting-mcp', version: '1.2.3' };
 let flagged: ReportData;
 // Fewer visits than the low-volume threshold in every window.
 let lowVolume: ReportData;
+// Countries and languages in every window.
+let withLists: ReportData;
+
+function visitsRow(label: string, visits: number): MetricRow {
+  return { label, pageviews: visits, visitors: visits, visits, bounces: 0, totaltimeSeconds: 0 };
+}
 
 beforeAll(async () => {
   flagged = await exampleReportData(
@@ -44,6 +51,18 @@ beforeAll(async () => {
   );
   const few = { pageviews: 80, visitors: 40, visits: 50, bounces: 20, totaltimeSeconds: 3_000 };
   lowVolume = await exampleReportData(fakeUmami({ stats: () => Promise.resolve(few) }));
+  withLists = await exampleReportData(
+    fakeUmami({
+      metricRows: (_websiteId, _range, query) =>
+        Promise.resolve({
+          rows:
+            query.type === 'country'
+              ? [visitsRow('DE', 500), visitsRow('US', 300)]
+              : [visitsRow('en', 700), visitsRow('es', 100)],
+          capped: false,
+        }),
+    }),
+  );
 });
 
 function pageFor(input: Partial<ReportPageInput> = {}): string {
@@ -128,6 +147,7 @@ describe('reportPage', () => {
       '2 Unusual changes',
       '2 Visitors over six months',
       '2 Comparison with a typical two weeks',
+      '2 Audience',
       '2 About the figures',
       '2 How to read this report',
     ]);
@@ -267,9 +287,50 @@ describe('reportPage', () => {
     expect(footer).toContain('analytics-reporting-mcp 1.2.3');
   });
 
+  it('shows the audience as two tables, countries and browser languages', () => {
+    const section = elementWithClass(pageFor({ data: withLists }), 'audience');
+
+    expect(section).toContain(
+      '<caption>Top countries by visits, against a typical two weeks over the last three months</caption>',
+    );
+    expect(section).toContain(
+      '<caption>Top browser languages by visits (the browser&#39;s setting, not the page language), ' +
+        'against a typical two weeks over the last three months</caption>',
+    );
+    expect(section).toContain('<th scope="row">Germany</th>');
+    expect(section).toContain('<th scope="row">English</th>');
+  });
+
+  it('says there is no data for an empty list', () => {
+    const section = elementWithClass(pageFor(), 'audience');
+
+    expect(textOf(section)).toContain('No data for this period');
+    expect(section).not.toContain('<table');
+  });
+
+  it('escapes a label a summary placeholder resolves to', () => {
+    const label = { path: 'audience.countries.items.0.name', figure: '<script>&' };
+    const sections = { ...SECTIONS, summary: [[label, { text: ' led visits.' }]] };
+
+    const page = pageFor({ sections });
+
+    expect(page).toContain('<span class="figure">&lt;script&gt;&amp;</span> led visits.');
+    expect(page).not.toContain('<script>');
+  });
+
+  it('explains how lists compare, and that an item with no recent history may not be new', () => {
+    const section = textOf(elementWithClass(pageFor(), 'how-to-read'));
+
+    expect(section).toContain(
+      'Lists compare each item with a typical two weeks over the last three months. An item ' +
+        "with none in that time (no visits, views or clicks) is marked 'none in prior 3 months': " +
+        'it may be new, or an older item that came back.',
+    );
+  });
+
   it('loads nothing from the network: no URL anywhere, with the real assets', () => {
     const assets = loadReportAssets(resolve(import.meta.dirname, '../assets'));
 
-    expect(pageFor({ assets })).not.toMatch(/(https?:)?\/\/[\w.-]+\.\w+/);
+    expect(pageFor({ assets, data: withLists })).not.toMatch(/(https?:)?\/\/[\w.-]+\.\w+/);
   });
 });
