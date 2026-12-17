@@ -44,6 +44,7 @@ async function main(): Promise<void> {
       now: () => new Date(),
     },
     reportInstructions: instructions.report,
+    answerInstructions: instructions.answer,
     renderer: {
       assets: reportAssets,
       renderPdf: (html) => renderPdf(html, settings.renderer),
