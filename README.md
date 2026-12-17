@@ -51,7 +51,7 @@ flowchart LR
 ```
 
 - **Scheduled reports:** a Hermes cron job tells F.A.B to write a report. See [How it works](#how-it-works).
-- **Questions:** anyone in `#no-more-manualytics` can ask F.A.B about the analytics. It starts with `getAnswerInstructions` and follows the rules it returns: it reads the context from `analytics-reporting-mcp` first, then takes the figures from `getReportData` or the Umami MCP. _TBD:_ the `analytics-reporting` skill keeps its own question rules until it is pointed at `getAnswerInstructions`.
+- **Questions:** anyone in `#no-more-manualytics` can ask F.A.B about the analytics. It reads the context from `analytics-reporting-mcp` first, then takes the figures from `getReportData` or the Umami MCP. _TBD:_ the question rules are in `getAnswerInstructions`, but the `analytics-reporting` skill keeps its own copy until it is pointed at the tool.
 - **Scope:** the `analyticsbot` profile has no file, web search, browser or terminal tools. It can only use its two MCP servers. It only reads analytics, and cannot change Umami.
 
 The profile, its instructions and its `analytics-reporting` skill live in [interledger/frontend-assistants](https://github.com/interledger/frontend-assistants). F.A.B, Umami and `analytics-reporting-mcp` run in the frontend team's environment, deployed from [interledger/frontend-deploy](https://github.com/interledger/frontend-deploy).

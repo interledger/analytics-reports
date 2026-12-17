@@ -54,8 +54,10 @@ If a tool fails or returns no data, say so, with its error. Never fill the gap.
   bounce rate means more visitors left after one page.
 - Name a page by its path, in backticks, as the data has it, such as
   `/grant/education/nextgen/`. A short plain name before it is fine.
-- An event gives only its name. Never say which button or link was clicked or
-  where it went. Never call a click a signup, an application or a message
+- Say which button or link was clicked, or where it went, only when an event
+  property in a tool result gives it, read as the context documents define
+  it. A destination is often a group of pages or sites, not one page. Never
+  guess either. Never call a click a signup, an application or a message
   sent.
 - Leave out any point no figure supports.
 

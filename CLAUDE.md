@@ -17,7 +17,7 @@ No More Manualytics turns a site's Umami analytics into a scheduled AI report fo
 5. `renderReport` fetches the figures again, checks every reference, rejects typed digits, then fills the template and prints a tagged PDF.
 6. Hermes posts the PDF to `#no-more-manualytics`.
 
-Slack questions start with `getAnswerInstructions` (serves `prompts/answering-questions.md`). _TBD:_ until the skill in `frontend-assistants` calls it.
+_TBD:_ once the skill in `frontend-assistants` points at it, Slack questions start with `getAnswerInstructions` (serves `prompts/answering-questions.md`).
 
 The profile, its skill and its MCP config live in `interledger/frontend-assistants`; deployment in `interledger/frontend-deploy`.
 

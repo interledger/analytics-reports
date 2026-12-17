@@ -2,10 +2,14 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { errorMessage } from '../errors.js';
 
-const REPORT_PROMPT = { file: 'biweekly-report.md', label: 'report prompt' };
-const ANSWER_PROMPT = { file: 'answering-questions.md', label: 'answer prompt' };
+interface PromptFile {
+  file: string;
+  /** How error messages name the prompt. */
+  label: string;
+}
 
-type Prompt = typeof REPORT_PROMPT;
+const REPORT_PROMPT: PromptFile = { file: 'biweekly-report.md', label: 'report prompt' };
+const ANSWER_PROMPT: PromptFile = { file: 'answering-questions.md', label: 'answer prompt' };
 
 export interface Instructions {
   /** The prompt for writing the biweekly report, in Markdown. */
@@ -26,7 +30,7 @@ export function loadInstructions(directory: string): Instructions {
   };
 }
 
-function loadPrompt(directory: string, prompt: Prompt): string {
+function loadPrompt(directory: string, prompt: PromptFile): string {
   const path = join(directory, prompt.file);
   const text = readPrompt(path, prompt.label);
   if (text.trim() === '') {
