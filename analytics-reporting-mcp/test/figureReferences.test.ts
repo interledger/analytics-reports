@@ -84,6 +84,19 @@ describe('checkSections', () => {
     });
   });
 
+  it('resolves a placeholder to the visitors who clicked in a rate', () => {
+    const result = checkSections(
+      withFirstBullet('{{clicks.rates.grant.clickers}} visitors clicked to Submittable.'),
+      data,
+      context,
+    );
+
+    expect(result.ok && result.sections.summary[0]?.[0]).toEqual({
+      path: 'clicks.rates.grant.clickers',
+      figure: '0',
+    });
+  });
+
   it('rejects a placeholder whose path is not in the data, naming the path', () => {
     const problems = problemsOf(withFirstBullet('Visitors rose {{traffic.changes.vistors}}.'));
 

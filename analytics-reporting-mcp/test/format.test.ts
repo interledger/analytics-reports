@@ -96,6 +96,7 @@ describe('formatFigure', () => {
     'topPages.items.0.entries',
     'topPages.items.0.exits',
     'clicks.destinations.items.0.clicks',
+    'clicks.rates.grant.clickers',
   ])('formats the count at %s with thousands separators', (path) => {
     expect(formatFigure(path, 1234)).toBe('1,234');
   });

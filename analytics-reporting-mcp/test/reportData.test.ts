@@ -45,9 +45,11 @@ describe('collectReportData', () => {
 
     await collectReportData(SITE, '2026-12-13', fakeUmami({ stats: fetcher }), COLLECTED_AT);
 
-    expect(fetcher.requests).toHaveLength(13);
-    expect(fetcher.requests.map(([websiteId]) => websiteId)).toEqual(Array(13).fill(WEBSITE_ID));
-    const ranges = fetcher.requests.map(([, range]) => range);
+    // The rates' page visitors are stats requests too, with a path filter.
+    const withoutFilters = fetcher.requests.filter(([, , filters]) => filters === undefined);
+    expect(withoutFilters).toHaveLength(13);
+    expect(withoutFilters.map(([websiteId]) => websiteId)).toEqual(Array(13).fill(WEBSITE_ID));
+    const ranges = withoutFilters.map(([, range]) => range);
     expect(ranges).toContainEqual({ startAt: PERIOD_START, endAt: Date.UTC(2026, 11, 14) - 1 });
     expect(ranges).toContainEqual({
       startAt: Date.UTC(2026, 5, 15),
@@ -271,6 +273,47 @@ describe('collectReportData', () => {
     expect(data.topPages.items).toEqual([
       expect.objectContaining({ label: '/grant/', value: 4_191, sharePercent: 20, entries: 800 }),
     ]);
+  });
+
+  it('collects the clicks section, with no baseline before the site tracked events', async () => {
+    const valueRanges: TimeRange[] = [];
+    const umami = fakeUmami({
+      stats: recordingFetcher(),
+      eventValues: (_websiteId, range, query) => {
+        valueRanges.push(range);
+        return Promise.resolve(
+          query.propertyName === 'destination-path' ? [{ label: 'submittable', count: 269 }] : [],
+        );
+      },
+    });
+
+    const data = await collectReportData(
+      { ...SITE, eventsTrackedSince: '2026-11-30' },
+      '2026-12-13',
+      umami,
+      COLLECTED_AT,
+    );
+
+    expect(valueRanges.every((range) => range.startAt === PERIOD_START)).toBe(true);
+    expect(data.clicks.destinations.items).toEqual([
+      expect.objectContaining({
+        label: 'submittable',
+        name: 'Submittable',
+        value: 269,
+        typical: null,
+      }),
+    ]);
+    expect(data.clicks.rates.grant).toMatchObject({ typicalRatePercent: null });
+  });
+
+  it('fails the whole report when one event request fails', async () => {
+    const failure = new UmamiRequestError('Umami did not answer within 1000 ms.');
+    const umami = fakeUmami({
+      stats: recordingFetcher(),
+      eventStats: () => Promise.reject(failure),
+    });
+
+    await expect(collectReportData(SITE, '2026-12-13', umami, COLLECTED_AT)).rejects.toBe(failure);
   });
 
   it('fails the whole report when one list request fails', async () => {

@@ -195,7 +195,9 @@ describe('MCP server', () => {
     expect(result.structuredContent).toMatchObject({
       period: { from: '2026-11-30', to: '2026-12-13' },
     });
-    expect(fetchStats).toHaveBeenCalledTimes(13);
+    // The site's windows; the rates' page visitors are stats calls with a path filter.
+    const withoutFilters = fetchStats.mock.calls.filter(([, , filters]) => filters === undefined);
+    expect(withoutFilters).toHaveLength(13);
   });
 
   it('answers getReportData for a period that is not over yet', async () => {
