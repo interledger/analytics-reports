@@ -208,6 +208,49 @@ describe('checkSections', () => {
     expect(problemsOf(sectionsWith(words(limit + 1)))).toEqual([expect.stringContaining(field)]);
   });
 
+  describe('with a list in the data', () => {
+    const country = {
+      label: 'DE',
+      name: 'Germany',
+      value: 520,
+      sharePercent: 41.6,
+      typical: 400,
+      change: { percentChange: 30, lowVolume: false, noRecentHistory: false },
+    };
+
+    // Built by hand: the audience section comes in a later task.
+    function checkWithList(bullet: string) {
+      const withList = {
+        ...data,
+        audience: { countries: { total: 1_250, items: [country] } },
+      } as ReportData;
+      return checkSections(withFirstBullet(bullet), withList, context);
+    }
+
+    it('resolves a placeholder to a label', () => {
+      const result = checkWithList(
+        '{{audience.countries.items.0.name}} led visits, with {{audience.countries.items.0.sharePercent}}.',
+      );
+
+      expect(result.ok && result.sections.summary[0]).toEqual([
+        { path: 'audience.countries.items.0.name', figure: 'Germany' },
+        { text: ' led visits, with ' },
+        { path: 'audience.countries.items.0.sharePercent', figure: '41.6%' },
+        { text: '.' },
+      ]);
+    });
+
+    it('rejects a placeholder to a flag, which the report cannot show', () => {
+      const result = checkWithList('{{audience.countries.items.0.change.noRecentHistory}} here.');
+
+      expect(result.ok ? [] : result.problems).toEqual([
+        expect.stringContaining(
+          '{{audience.countries.items.0.change.noRecentHistory}}: the report cannot show this value.',
+        ),
+      ]);
+    });
+  });
+
   it('lists every problem in one result', () => {
     const sections: Sections = {
       summary: ['Visitors went up 3 times.', 'Visits: {{traffic.changes.vists}}.'],

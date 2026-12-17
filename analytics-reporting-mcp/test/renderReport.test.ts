@@ -68,6 +68,15 @@ function textOf(result: Awaited<ReturnType<Client['callTool']>>): string {
 }
 
 describe('renderReport', () => {
+  it('tells the agent a placeholder may lead to a label', async () => {
+    const client = await connectedClient();
+
+    const { tools } = await client.listTools();
+    const schema = tools.find((tool) => tool.name === 'renderReport')?.inputSchema;
+
+    expect(JSON.stringify(schema)).toContain('a number, a date or a label');
+  });
+
   it('returns the PDF as an embedded resource, with its file name and page count', async () => {
     const client = await connectedClient();
 

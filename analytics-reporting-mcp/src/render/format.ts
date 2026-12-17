@@ -41,6 +41,15 @@ const date = text((value, path) => {
   return DATE_FORMAT.format(new Date(`${value}T00:00:00Z`));
 });
 const duration = numeric(durationOf);
+const percentage = numeric((value) => `${value.toFixed(1)}%`);
+// A list item's label or name, such as a country or a page path. Shown as
+// it is: digits in a path are part of the label, not a typed figure.
+const label = text((value, path) => {
+  if (value === '') {
+    throw new FormatError(`${path} is an empty label.`);
+  }
+  return value;
+});
 const dateTime = text((value, path) => {
   if (!isoDateTime.safeParse(value).success) {
     throw new FormatError(`${path} should be an ISO 8601 time in UTC, got "${value}".`);
@@ -56,7 +65,19 @@ const FORMATTERS: Record<string, Formatter> = {
   visits: count,
   pageviews: count,
   bounces: count,
-  bounceRatePercent: numeric((value) => `${value.toFixed(1)}%`),
+  bounceRatePercent: percentage,
+  // Lists.
+  label,
+  name: label,
+  value: count,
+  typical: count,
+  total: count,
+  entries: count,
+  exits: count,
+  clicks: count,
+  sharePercent: percentage,
+  ratePercent: percentage,
+  typicalRatePercent: percentage,
   from: date,
   to: date,
   collectedAt: dateTime,

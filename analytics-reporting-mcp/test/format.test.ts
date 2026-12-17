@@ -70,6 +70,44 @@ describe('formatFigure', () => {
     expect(formatFigure(path, value)).toBe(expected);
   });
 
+  it.each([
+    ['audience.countries.items.0.name', 'Germany'],
+    ['topPages.items.0.label', '/summit/2025/'],
+  ])('shows the label at %s, %s, as it is', (path, value) => {
+    expect(formatFigure(path, value)).toBe(value);
+  });
+
+  it('refuses an empty label, naming the path', () => {
+    expect(() => formatFigure('audience.countries.items.0.name', '')).toThrow(
+      'audience.countries.items.0.name',
+    );
+  });
+
+  it('refuses a number where a label belongs, naming the path', () => {
+    expect(() => formatFigure('audience.countries.items.0.label', 49)).toThrow(
+      'audience.countries.items.0.label',
+    );
+  });
+
+  it.each([
+    'audience.countries.items.0.value',
+    'audience.countries.items.0.typical',
+    'audience.countries.total',
+    'topPages.items.0.entries',
+    'topPages.items.0.exits',
+    'clicks.destinations.items.0.clicks',
+  ])('formats the count at %s with thousands separators', (path) => {
+    expect(formatFigure(path, 1234)).toBe('1,234');
+  });
+
+  it.each([
+    ['audience.countries.items.0.sharePercent', 33.333, '33.3%'],
+    ['clicks.rates.grant.ratePercent', 13, '13.0%'],
+    ['clicks.rates.grant.typicalRatePercent', 12.25, '12.3%'],
+  ])('formats the percentage at %s, %d, as %s, with no sign', (path, value, expected) => {
+    expect(formatFigure(path, value)).toBe(expected);
+  });
+
   it('refuses a path whose kind it does not know, naming it', () => {
     expect(() => formatFigure('traffic.period.mystery', 1)).toThrow('traffic.period.mystery');
   });
