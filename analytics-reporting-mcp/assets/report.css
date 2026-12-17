@@ -262,6 +262,16 @@ section {
   border-bottom: 1.5pt solid var(--heading);
 }
 
+/* The traffic table has ten columns: narrower cells, metric names on one line. */
+.comparison-section .comparison th,
+.comparison-section .comparison td {
+  padding: 4pt 4pt;
+}
+
+.comparison-section .comparison th[scope='row'] {
+  white-space: nowrap;
+}
+
 /* Ranked lists: comparison table styles, one table after another. Long
    labels (page paths) wrap rather than widen the table; headings don't.
    A list section may break between its tables, never inside one. */

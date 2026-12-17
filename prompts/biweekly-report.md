@@ -57,6 +57,14 @@ When you write about them:
 - Explain every metric whose `anomaly` is not `null`. Never call an
   unflagged metric unusual: the server flags a change only when it is
   large against both baselines, so anything else is ordinary variation.
+- `previousPeriod` (the previous two weeks) and `lastYear` (call it "the
+  same two weeks last year") are context, never flagged. Never call a
+  change against them unusual, even a large one: the previous two weeks
+  are noisy. Cite them only when they help a reader, such as
+  `{{traffic.changes.visitors.lastYear.percentChange}}`.
+- `traffic.lastYear.visits` 0 means there is no data from last year (the
+  site wasn't tracked yet): say so if you mention last year, never a drop
+  or low volume.
 - Say what a change means for visitors, not only which way it went. A
   higher bounce rate means more visitors left after one page; a longer
   visit duration means visitors stayed longer.
