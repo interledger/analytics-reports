@@ -97,7 +97,7 @@ The server reads two YAML files when it starts. It refuses to start if either fi
 
 These two paths are the only environment variables the server reads ([`.env.example`](.env.example)). The tests also read `BROWSER_PATH` (see [Test](#test)). `config.yaml`, `secrets.yaml` and `.env` are gitignored.
 
-`umami.apiUrl` must use `https`. Plain `http` is allowed only for `localhost`, `127.0.0.1` and `[::1]`, because the API key is sent to this URL. It must not hold credentials (`user:password@`). If Umami answers with a redirect, set `apiUrl` to the final URL.
+`umami.apiUrl` must use `https`. Plain `http` is allowed only for `localhost`, `127.0.0.1` and `[::1]`, because the API key is sent to this URL. It must not hold credentials (`user:password@`). If Umami answers with a redirect, set `apiUrl` to the final URL. `umami.timeoutMs` (default 30000) is how long one Umami request may take. A report sends its requests 3 at a time, and under load one can take over 20 s.
 
 `sites` lists the sites the reports cover, by the name of their folder in the context folder (for example `interledger-org`). Each has a `websiteId`, the site's website ID in Umami (Settings → Websites), an optional `displayName` that the report shows (for example `interledger.org`; without it, the site key), a `lowVolumeThreshold` (default 100), and the anomaly thresholds `anomalyThresholdPercent` (default 20) and `anomalyThresholdPoints` (default 5, for the bounce rate), each above 0. `sites` is required: the server refuses to start without at least one site, or when a site has no folder in the context folder.
 

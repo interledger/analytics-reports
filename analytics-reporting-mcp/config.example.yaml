@@ -74,5 +74,6 @@ umami:
   # https://api.umami.is/v1 for Umami Cloud. It must use https (http only for
   # localhost) and must not hold credentials.
   apiUrl: https://uwa.interledger.org/api
-  # How long to wait for each Umami request.
-  timeoutMs: 10000
+  # How long to wait for each Umami request. Under load, one of a report's
+  # requests can take over 20 s. Default 30000.
+  timeoutMs: 30000

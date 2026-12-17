@@ -8,7 +8,8 @@ const LOG_LEVELS = ['DEBUG', 'INFO', 'WARNING', 'ERROR'] as const;
 const DEFAULT_CONFIG_FILE = 'config.yaml';
 const DEFAULT_SECRETS_FILE = 'secrets.yaml';
 const DEFAULT_PORT = 3000;
-const DEFAULT_UMAMI_TIMEOUT_MS = 10_000;
+// Under load, one of a report's requests can take over 20 s (measured on Umami 3.5.1).
+const DEFAULT_UMAMI_TIMEOUT_MS = 30_000;
 // Where the image holds the repository's context folder. See the Dockerfile.
 const DEFAULT_CONTEXT_DIRECTORY = '/app/context';
 // Where the image holds the repository's prompts folder. See the Dockerfile.

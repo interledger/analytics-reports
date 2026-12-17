@@ -35,7 +35,7 @@ config:
     # The Umami API root: https://<umami-host>/api for a self-hosted Umami,
     # https://api.umami.is/v1 for Umami Cloud. It must use https.
     apiUrl: ""
-    timeoutMs: 10000
+    timeoutMs: 30000
 
 # Name of an existing Secret to mount instead of the one the chart creates. It
 # must hold the secrets file under a `secrets.yaml` key; `secret` is then
