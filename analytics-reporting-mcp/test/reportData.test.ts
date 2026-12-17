@@ -176,6 +176,37 @@ describe('collectReportData', () => {
     expect(data.audience.languages.items).toEqual([]);
   });
 
+  it('collects the sources section', async () => {
+    const umami = fakeUmami({
+      stats: recordingFetcher(),
+      metricRows: (_websiteId, _range, query) =>
+        Promise.resolve({
+          rows:
+            query.type === 'channel'
+              ? [
+                  {
+                    label: 'organicSearch',
+                    pageviews: 900,
+                    visitors: 300,
+                    visits: 400,
+                    bounces: 0,
+                    totaltimeSeconds: 0,
+                  },
+                ]
+              : [],
+          capped: false,
+        }),
+    });
+
+    const data = await collectReportData(SITE, '2026-12-13', umami, COLLECTED_AT);
+
+    expect(data.sources.channels.items).toEqual([
+      expect.objectContaining({ label: 'organicSearch', name: 'Search', value: 400 }),
+    ]);
+    expect(data.sources.referrers.items).toEqual([]);
+    expect(data.sources.campaigns.items).toEqual([]);
+  });
+
   it('fails the whole report when one list request fails', async () => {
     const failure = new UmamiRequestError('Umami did not answer within 1000 ms.');
     const umami = fakeUmami({

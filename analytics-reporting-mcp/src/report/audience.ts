@@ -3,15 +3,10 @@
 
 import { z } from 'zod';
 import type { UmamiReader } from '../umami/reader.js';
-import type { MetricRows, MetricType } from '../umami/metrics.js';
-import { collectAcrossBlocks } from './acrossBlocks.js';
-import {
-  buildRankedList,
-  rankedListSchema,
-  type BlockRows,
-  type RankedList,
-} from './rankedList.js';
-import { windowTimeRange, type DateWindow, type ListWindows } from './windows.js';
+import type { MetricType } from '../umami/metrics.js';
+import { rankedListSchema } from './rankedList.js';
+import { collectVisitsList } from './visitsList.js';
+import type { ListWindows } from './windows.js';
 
 export const AUDIENCE_LIMIT = 5;
 
@@ -35,7 +30,11 @@ export async function collectAudience(
   thresholds: { lowVolumeThreshold: number },
 ): Promise<AudienceSection> {
   const listOf = (type: MetricType, nameOf: (code: string) => string) =>
-    collectVisitsList(umami, websiteId, windows, type, { ...thresholds, nameOf });
+    collectVisitsList(umami, websiteId, windows, type, {
+      ...thresholds,
+      limit: AUDIENCE_LIMIT,
+      nameOf,
+    });
   const [countries, languages] = await Promise.all([
     listOf('country', countryName),
     listOf('language', languageName),
@@ -51,30 +50,6 @@ export function countryName(code: string): string {
 // Umami sends language tags, mostly base codes (en, es). A malformed tag stays as it is.
 export function languageName(code: string): string {
   return displayName(LANGUAGE_NAMES, code);
-}
-
-async function collectVisitsList(
-  umami: UmamiReader,
-  websiteId: string,
-  windows: ListWindows,
-  type: MetricType,
-  options: { lowVolumeThreshold: number; nameOf: (code: string) => string },
-): Promise<RankedList> {
-  const fetchRows = (window: DateWindow) =>
-    umami.metricRows(websiteId, windowTimeRange(window), { type });
-  const { period, blocks } = await collectAcrossBlocks(windows, fetchRows);
-  return buildRankedList(
-    visitsOf(period).rows,
-    blocks.map((block) => block && visitsOf(block)),
-    {
-      ...options,
-      limit: AUDIENCE_LIMIT,
-    },
-  );
-}
-
-function visitsOf({ rows, capped }: MetricRows): BlockRows {
-  return { rows: rows.map((row) => ({ label: row.label, value: row.visits })), capped };
 }
 
 // Intl throws RangeError on a malformed code, and returns an unknown one as it is.
