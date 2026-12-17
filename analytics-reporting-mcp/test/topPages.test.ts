@@ -5,6 +5,7 @@ import {
   TOP_PAGES_LIMIT,
   type TopPagesRows,
 } from '../src/report/topPages.js';
+import { UNKNOWN_LABEL } from '../src/report/rankedList.js';
 import { listWindows, reportWindows, type TimeRange } from '../src/report/windows.js';
 import type { MetricQuery, MetricRow, MetricRows } from '../src/umami/metrics.js';
 import { fakeUmami, REPORT_PERIOD_START, REPORT_TO, WEBSITE_ID } from './helpers.js';
@@ -157,6 +158,20 @@ describe('buildTopPages', () => {
       { label: '/', entries: 700, exits: 400 },
       { label: '/blog/', entries: 250, exits: 0 },
     ]);
+  });
+
+  it('gives the Unknown page the entries and exits Umami records with no path', () => {
+    const paths = pathRows([metricRow(null, { pageviews: 300 })]);
+    const entries = [metricRow('', { visits: 120 })];
+    const exits = [metricRow(null, { visits: 90 })];
+
+    const [unknown] = buildTopPages(
+      rowsOf(paths, entries, exits),
+      TOTAL_PAGEVIEWS,
+      THRESHOLDS,
+    ).items;
+
+    expect(unknown).toMatchObject({ label: UNKNOWN_LABEL, entries: 120, exits: 90 });
   });
 
   it('gives no share when the period has no views', () => {

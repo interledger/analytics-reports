@@ -54,7 +54,7 @@ export const reportDataSchema = z.object({
       'against a typical two weeks over the last three months.',
   ),
   topPages: topPagesSectionSchema.describe(
-    'The top 10 pages by views, as raw paths, with the visits that started and ended on each, ' +
+    'The top pages by views, as raw paths, with the visits that started and ended on each, ' +
       'against a typical two weeks over the last three months.',
   ),
   audience: audienceSectionSchema.describe(
