@@ -294,7 +294,20 @@ describe('reportPage', () => {
   it('compares every metric in a table with header cells scoped to columns and rows', () => {
     const table = elementWithClass(pageFor(), 'comparison', 'table');
 
-    expect(table.match(/<th scope="col">/g)).toHaveLength(6);
+    expect(
+      [...table.matchAll(/<th scope="col">(.*?)<\/th>/g)].map(([, name]) => textOf(name ?? '')),
+    ).toEqual([
+      'Metric',
+      'This period',
+      'Typical, three months',
+      'Change against the three-month typical',
+      'Typical, six months',
+      'Change against the six-month typical',
+      'Previous two weeks',
+      'Change against the previous two weeks',
+      'Same two weeks last year',
+      'Change against the same two weeks last year',
+    ]);
     expect([...table.matchAll(/<th scope="row">(.*?)<\/th>/g)].map(([, name]) => name)).toEqual([
       'Visitors',
       'Visits',
@@ -302,14 +315,60 @@ describe('reportPage', () => {
       'Bounce rate',
       'Visit duration',
     ]);
-    expect(textOf(table)).toContain('Visitors 1,300 1,000 +30.0% 1,000 +30.0%');
-    expect(textOf(table)).toContain('Bounce rate 50.0% 50.0% 0.0 pts 50.0% 0.0 pts');
+    expect(textOf(table)).toContain(
+      'Visitors 1,300 1,000 +30.0% 1,000 +30.0% 1,000 +30.0% 1,000 +30.0%',
+    );
+    expect(textOf(table)).toContain(
+      'Bounce rate 50.0% 50.0% 0.0 pts 50.0% 0.0 pts 50.0% 0.0 pts 50.0% 0.0 pts',
+    );
+  });
+
+  it('shows each change header as "Change", naming its comparison for screen readers only', () => {
+    const table = elementWithClass(pageFor(), 'comparison', 'table');
+
+    expect(table).toContain(
+      '<th scope="col">Change<span class="visually-hidden"> against the previous two weeks</span></th>',
+    );
+  });
+
+  it('states every comparison in the table caption', () => {
+    const table = elementWithClass(pageFor(), 'comparison', 'table');
+    const caption = /<caption>(.*?)<\/caption>/.exec(table)?.[1];
+
+    expect(caption).toBe(
+      'Each metric in the two weeks against a typical two weeks over the last three and six ' +
+        'months, the previous two weeks and the same two weeks last year',
+    );
   });
 
   it('says low volume in the table instead of a change', () => {
     const table = elementWithClass(pageFor({ data: lowVolume }), 'comparison', 'table');
 
-    expect(textOf(table)).toContain('Visitors 40 40 Low volume 40 Low volume');
+    expect(textOf(table)).toContain(
+      'Visitors 40 40 Low volume 40 Low volume 40 Low volume 40 Low volume',
+    );
+  });
+
+  it('says no data for last year when Umami has none for it', async () => {
+    const lastYearStart = Date.UTC(2025, 11, 1);
+    const empty = { pageviews: 0, visitors: 0, visits: 0, bounces: 0, totaltimeSeconds: 0 };
+    const flaggedStats = periodFetcher({ ...WINDOW_STATS, visitors: 1_300 });
+    const noLastYear = await exampleReportData(
+      fakeUmami({
+        stats: (websiteId, range, filters) =>
+          range.startAt === lastYearStart
+            ? Promise.resolve(empty)
+            : flaggedStats(websiteId, range, filters),
+      }),
+    );
+
+    const table = textOf(elementWithClass(pageFor({ data: noLastYear }), 'comparison', 'table'));
+
+    expect(table).toContain(
+      'Visitors 1,300 1,000 +30.0% 1,000 +30.0% 1,000 +30.0% No data No data',
+    );
+    expect(table).toContain('Page views 3,000 3,000 0.0% 3,000 0.0% 3,000 0.0% No data No data');
+    expect(table).not.toContain('Low volume');
   });
 
   it('shows the traffic note', () => {
@@ -326,6 +385,13 @@ describe('reportPage', () => {
         'typical two weeks, in the same direction',
     );
     expect(note).toContain('fewer than 100');
+  });
+
+  it('says the previous two weeks and last year are context, never flagged', () => {
+    expect(textOf(elementWithClass(pageFor(), 'how-to-read'))).toContain(
+      'The previous two weeks and the same two weeks last year are shown for context. ' +
+        'They are never flagged.',
+    );
   });
 
   it('states other thresholds when the site has other ones', () => {

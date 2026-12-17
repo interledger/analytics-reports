@@ -3,6 +3,7 @@
 export const PERIOD_DAYS = 14;
 export const THREE_MONTH_BLOCKS = 6;
 export const SIX_MONTH_BLOCKS = 12;
+export const YOY_OFFSET_DAYS = 364;
 
 const MS_PER_DAY = 86_400_000;
 const ISO_DATE_LENGTH = 'YYYY-MM-DD'.length;
@@ -56,6 +57,22 @@ export function baselineBlocks<T>(blocks: readonly T[]): Baselines<T> {
     );
   }
   return { threeMonths: blocks.slice(-THREE_MONTH_BLOCKS), sixMonths: blocks };
+}
+
+// The block just before the period: the previous two weeks. `blocks` are
+// oldest first.
+export function newestBlock<T>(blocks: readonly T[]): T {
+  const newest = blocks.at(-1);
+  if (newest === undefined) {
+    throw new Error('No blocks.');
+  }
+  return newest;
+}
+
+// The same two weeks last year: the period moved back YOY_OFFSET_DAYS, a whole
+// number of weeks, so weekdays line up.
+export function lastYearWindow(period: DateWindow): DateWindow {
+  return { from: addDays(period.from, -YOY_OFFSET_DAYS), to: addDays(period.to, -YOY_OFFSET_DAYS) };
 }
 
 export interface ListWindows {

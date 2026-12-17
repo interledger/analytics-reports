@@ -66,6 +66,17 @@ body {
   background: var(--color-white);
 }
 
+/* Text for screen readers only: out of the layout and transparent. The usual
+   clipped box doesn't work here: Chrome doesn't print clipped text, so it
+   would be missing from the PDF, and screen readers read the PDF. */
+.visually-hidden {
+  position: absolute;
+  font-size: 1px;
+  line-height: 1px;
+  color: transparent;
+  white-space: nowrap;
+}
+
 h1,
 h2,
 h3 {
@@ -260,6 +271,16 @@ section {
 .comparison thead th {
   color: var(--heading);
   border-bottom: 1.5pt solid var(--heading);
+}
+
+/* The traffic table has ten columns: narrower cells, metric names on one line. */
+.comparison-section .comparison th,
+.comparison-section .comparison td {
+  padding: 4pt 4pt;
+}
+
+.comparison-section .comparison th[scope='row'] {
+  white-space: nowrap;
 }
 
 /* Ranked lists: comparison table styles, one table after another. Long
