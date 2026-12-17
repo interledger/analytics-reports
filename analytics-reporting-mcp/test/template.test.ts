@@ -38,8 +38,16 @@ const VERSION = { name: 'analytics-reporting-mcp', version: '1.2.3' };
 let flagged: ReportData;
 // Fewer visits than the low-volume threshold in every window.
 let lowVolume: ReportData;
-// Countries and languages in every window.
+// Every list filled, in every window.
 let withLists: ReportData;
+
+const LIST_ROWS: Record<string, MetricRow[]> = {
+  channel: [visitsRow('direct', 900), visitsRow('organicSearch', 600)],
+  referrer: [visitsRow('github.com', 200)],
+  utmCampaign: [visitsRow('december-newsletter', 150)],
+  country: [visitsRow('DE', 500), visitsRow('US', 300)],
+  language: [visitsRow('en', 700), visitsRow('es', 100)],
+};
 
 function visitsRow(label: string, visits: number): MetricRow {
   return { label, pageviews: visits, visitors: visits, visits, bounces: 0, totaltimeSeconds: 0 };
@@ -54,13 +62,7 @@ beforeAll(async () => {
   withLists = await exampleReportData(
     fakeUmami({
       metricRows: (_websiteId, _range, query) =>
-        Promise.resolve({
-          rows:
-            query.type === 'country'
-              ? [visitsRow('DE', 500), visitsRow('US', 300)]
-              : [visitsRow('en', 700), visitsRow('es', 100)],
-          capped: false,
-        }),
+        Promise.resolve({ rows: LIST_ROWS[query.type] ?? [], capped: false }),
     }),
   );
 });
@@ -147,6 +149,7 @@ describe('reportPage', () => {
       '2 Unusual changes',
       '2 Visitors over six months',
       '2 Comparison with a typical two weeks',
+      '2 Where visitors came from',
       '2 Audience',
       '2 About the figures',
       '2 How to read this report',
@@ -285,6 +288,30 @@ describe('reportPage', () => {
     }
     expect(footer).toContain('December 14, 2026, 06:30 UTC');
     expect(footer).toContain('analytics-reporting-mcp 1.2.3');
+  });
+
+  it('shows where visitors came from as three tables: channels, referrers and campaigns', () => {
+    const section = elementWithClass(pageFor({ data: withLists }), 'traffic-sources');
+
+    for (const caption of [
+      'Visits by channel',
+      'Top referring websites by visits',
+      'Top campaigns (UTM) by visits',
+    ]) {
+      expect(section).toContain(
+        `<caption>${caption}, against a typical two weeks over the last three months</caption>`,
+      );
+    }
+    expect(section).toContain('<th scope="row">Direct</th>');
+    expect(section).toContain('<th scope="row">Search</th>');
+    expect(section).toContain('<th scope="row">github.com</th>');
+    expect(section).toContain('<th scope="row">december-newsletter</th>');
+  });
+
+  it('says there is no data for each empty source list', () => {
+    const section = textOf(elementWithClass(pageFor(), 'traffic-sources'));
+
+    expect(section.match(/No data for this period/g)).toHaveLength(3);
   });
 
   it('shows the audience as two tables, countries and browser languages', () => {

@@ -4,6 +4,7 @@
 import { z } from 'zod';
 import type { UmamiReader } from '../umami/reader.js';
 import { audienceSectionSchema, collectAudience } from './audience.js';
+import { buildSources, fetchSourcesRows, sourcesSectionSchema } from './sources.js';
 import { buildTrafficSection, trafficSectionSchema, type TrafficThresholds } from './traffic.js';
 import {
   baselineBlocks,
@@ -47,6 +48,10 @@ export const reportDataSchema = z.object({
   traffic: trafficSectionSchema.describe(
     'The period against the 3- and 6-month baselines: visitors, visits, views, bounce rate and visit duration.',
   ),
+  sources: sourcesSectionSchema.describe(
+    'Where visitors came from, by visits: channels, top referring websites and top UTM campaigns, ' +
+      'against a typical two weeks over the last three months.',
+  ),
   audience: audienceSectionSchema.describe(
     'Top countries and browser languages by visits, against a typical two weeks over the last three months.',
   ),
@@ -73,10 +78,12 @@ export async function collectReportData(
   const { period, blocks } = windows;
   const statsOf = (window: DateWindow) =>
     umami.stats(reportSite.websiteId, windowTimeRange(window));
-  const [periodStats, blockStats, audience] = await Promise.all([
+  const lists = listWindows(windows);
+  const [periodStats, blockStats, sourcesRows, audience] = await Promise.all([
     statsOf(period),
     Promise.all(blocks.map(async (window) => ({ window, stats: await statsOf(window) }))),
-    collectAudience(umami, reportSite.websiteId, listWindows(windows), reportSite),
+    fetchSourcesRows(umami, reportSite.websiteId, lists),
+    collectAudience(umami, reportSite.websiteId, lists, reportSite),
   ]);
   const baselines = baselineBlocks(blocks);
   return {
@@ -91,6 +98,7 @@ export async function collectReportData(
     },
     notes: [...REPORT_NOTES],
     traffic: buildTrafficSection(periodStats, blockStats, reportSite),
+    sources: buildSources(sourcesRows, periodStats.visits, reportSite),
     audience,
   };
 }

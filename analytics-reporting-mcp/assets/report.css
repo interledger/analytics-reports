@@ -263,7 +263,12 @@ section {
 }
 
 /* Ranked lists: comparison table styles, one table after another. Long
-   labels (page paths) wrap rather than widen the table. */
+   labels (page paths) wrap rather than widen the table. A list section may
+   break between its tables, never inside one. */
+
+section.lists {
+  break-inside: auto;
+}
 
 .ranked-list {
   break-inside: avoid;
@@ -291,6 +296,15 @@ section {
   padding: 8pt 10pt;
   background: var(--callout);
   border-radius: 4pt;
+}
+
+/* Long enough to leave a gap if moved whole: breaks between paragraphs. */
+section.how-to-read {
+  break-inside: auto;
+}
+
+.how-to-read p {
+  break-inside: avoid;
 }
 
 /* The box's padding already spaces its heading. */

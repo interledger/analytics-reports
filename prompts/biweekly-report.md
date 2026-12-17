@@ -64,8 +64,10 @@ When you write about them:
 
 ## How to read the lists
 
-`audience` holds lists: the top countries and browser languages, by
-visits. The template prints each list as a table, so don't repeat them.
+`sources` and `audience` hold lists, all by visits: every channel with
+visits, the top referring websites and UTM campaigns, then the top
+countries and browser languages. The template prints each list as a
+table, so don't repeat them.
 
 - Cite a list item only if it matters for the summary. Name it by its
   `name` placeholder, such as `{{audience.countries.items.0.name}}`, and
@@ -78,6 +80,12 @@ visits. The template prints each list as a table, so don't repeat them.
   back.
 - `lowVolume: true`, or a `null` `typical` (no baseline): never describe
   the change.
+- UTM campaigns that differ only in case (`LinkedIn`, `linkedin`) are one
+  item, labeled in lowercase.
+- A source's `sharePercent` is out of all visits in the period, so
+  referrers' and campaigns' shares add up to less than 100%.
+- Direct visits have no referring website: they show as the `direct`
+  channel, never among the referrers.
 - A browser language is the browser's setting, not the language of the
   page the visitor read.
 
