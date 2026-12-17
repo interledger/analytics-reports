@@ -207,6 +207,35 @@ describe('collectReportData', () => {
     expect(data.sources.campaigns.items).toEqual([]);
   });
 
+  it('shares every source list out of all visits in the period', async () => {
+    const umami = fakeUmami({
+      stats: recordingFetcher(),
+      metricRows: (_websiteId, _range, query) =>
+        Promise.resolve({
+          rows:
+            query.type === 'referrer'
+              ? [
+                  {
+                    label: 'github.com',
+                    pageviews: 900,
+                    visitors: 300,
+                    visits: 1_170,
+                    bounces: 0,
+                    totaltimeSeconds: 0,
+                  },
+                ]
+              : [],
+          capped: false,
+        }),
+    });
+
+    const data = await collectReportData(SITE, '2026-12-13', umami, COLLECTED_AT);
+
+    expect(data.sources.referrers.total).toBe(data.traffic.period.visits);
+    expect(data.sources.channels.total).toBe(PERIOD_STATS.visits);
+    expect(data.sources.referrers.items[0]?.sharePercent).toBe(10);
+  });
+
   it('fails the whole report when one list request fails', async () => {
     const failure = new UmamiRequestError('Umami did not answer within 1000 ms.');
     const umami = fakeUmami({

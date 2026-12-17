@@ -4,7 +4,7 @@
 import { z } from 'zod';
 import type { UmamiReader } from '../umami/reader.js';
 import { audienceSectionSchema, collectAudience } from './audience.js';
-import { collectSources, sourcesSectionSchema } from './sources.js';
+import { buildSources, fetchSourcesRows, sourcesSectionSchema } from './sources.js';
 import { buildTrafficSection, trafficSectionSchema, type TrafficThresholds } from './traffic.js';
 import {
   baselineBlocks,
@@ -79,10 +79,10 @@ export async function collectReportData(
   const statsOf = (window: DateWindow) =>
     umami.stats(reportSite.websiteId, windowTimeRange(window));
   const lists = listWindows(windows);
-  const [periodStats, blockStats, sources, audience] = await Promise.all([
+  const [periodStats, blockStats, sourcesRows, audience] = await Promise.all([
     statsOf(period),
     Promise.all(blocks.map(async (window) => ({ window, stats: await statsOf(window) }))),
-    collectSources(umami, reportSite.websiteId, lists, reportSite),
+    fetchSourcesRows(umami, reportSite.websiteId, lists),
     collectAudience(umami, reportSite.websiteId, lists, reportSite),
   ]);
   const baselines = baselineBlocks(blocks);
@@ -98,7 +98,7 @@ export async function collectReportData(
     },
     notes: [...REPORT_NOTES],
     traffic: buildTrafficSection(periodStats, blockStats, reportSite),
-    sources,
+    sources: buildSources(sourcesRows, periodStats.visits, reportSite),
     audience,
   };
 }

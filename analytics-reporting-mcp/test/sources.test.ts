@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { CHANNEL_NAMES, collectSources } from '../src/report/sources.js';
+import { buildSources, CHANNEL_NAMES, fetchSourcesRows } from '../src/report/sources.js';
 import { listWindows, reportWindows, type TimeRange } from '../src/report/windows.js';
 import type { MetricQuery, MetricRow, MetricRows } from '../src/umami/metrics.js';
 import { fakeUmami, REPORT_PERIOD_START, REPORT_TO, WEBSITE_ID } from './helpers.js';
+import type { UmamiReader } from '../src/umami/reader.js';
 
 const WINDOWS = listWindows(reportWindows(REPORT_TO));
 const THRESHOLDS = { lowVolumeThreshold: 100 };
+// All visits in the period, from /stats: the share denominator of every list.
+const TOTAL_VISITS = 10_000;
+
+async function sourcesFrom(umami: UmamiReader, totalVisits = TOTAL_VISITS) {
+  const rows = await fetchSourcesRows(umami, WEBSITE_ID, WINDOWS);
+  return buildSources(rows, totalVisits, THRESHOLDS);
+}
 
 function metricRow(label: string | null, visits: number): MetricRow {
   return {
@@ -32,11 +40,11 @@ function recordingUmami(answers: Record<string, { period: MetricRow[]; block: Me
   return { umami, requests };
 }
 
-describe('collectSources', () => {
+describe('fetchSourcesRows and buildSources', () => {
   it('asks for channels, referrers and campaigns for the period and each of the 6 blocks', async () => {
     const { umami, requests } = recordingUmami({});
 
-    await collectSources(umami, WEBSITE_ID, WINDOWS, THRESHOLDS);
+    await sourcesFrom(umami);
 
     expect(requests).toHaveLength(21);
     expect(requests.every((request) => request.websiteId === WEBSITE_ID)).toBe(true);
@@ -59,13 +67,12 @@ describe('collectSources', () => {
     ];
     const { umami } = recordingUmami({ channel: { period: channels, block: channels } });
 
-    const sources = await collectSources(umami, WEBSITE_ID, WINDOWS, THRESHOLDS);
+    const sources = await sourcesFrom(umami);
 
-    expect(sources.channels.total).toBe(3_120);
     expect(sources.channels.items.map((item) => item.name)).toEqual([
       'Direct',
       'Search',
-      'Other websites',
+      'Other referring websites',
       'Email',
       'Social',
       'AI assistants',
@@ -84,7 +91,7 @@ describe('collectSources', () => {
       channel: { period: [metricRow('sms', 200)], block: [] },
     });
 
-    const { channels } = await collectSources(umami, WEBSITE_ID, WINDOWS, THRESHOLDS);
+    const { channels } = await sourcesFrom(umami);
 
     expect(channels.items[0]).toMatchObject({ label: 'sms', name: 'sms' });
   });
@@ -97,7 +104,7 @@ describe('collectSources', () => {
       },
     });
 
-    const { channels } = await collectSources(umami, WEBSITE_ID, WINDOWS, THRESHOLDS);
+    const { channels } = await sourcesFrom(umami);
 
     expect(channels.items.map((item) => item.label)).toEqual(['direct']);
   });
@@ -113,7 +120,7 @@ describe('collectSources', () => {
     ].map((domain, index) => metricRow(domain, 600 - index * 10));
     const { umami } = recordingUmami({ referrer: { period: referrers, block: referrers } });
 
-    const { referrers: list } = await collectSources(umami, WEBSITE_ID, WINDOWS, THRESHOLDS);
+    const { referrers: list } = await sourcesFrom(umami);
 
     expect(list.items.map((item) => item.name)).toEqual([
       'google.com',
@@ -132,7 +139,7 @@ describe('collectSources', () => {
     ];
     const { umami } = recordingUmami({ utmCampaign: { period: campaigns, block: campaigns } });
 
-    const { campaigns: list } = await collectSources(umami, WEBSITE_ID, WINDOWS, THRESHOLDS);
+    const { campaigns: list } = await sourcesFrom(umami);
 
     expect(list.items).toHaveLength(5);
     expect(list.items[0]).toMatchObject({ label: 'linkedin', value: 500, typical: 500 });
@@ -142,7 +149,47 @@ describe('collectSources', () => {
     const failure = new Error('Umami answered 503.');
     const umami = fakeUmami({ metricRows: () => Promise.reject(failure) });
 
-    await expect(collectSources(umami, WEBSITE_ID, WINDOWS, THRESHOLDS)).rejects.toBe(failure);
+    await expect(fetchSourcesRows(umami, WEBSITE_ID, WINDOWS)).rejects.toBe(failure);
+  });
+
+  it('divides every share by all visits in the period, not by the list sum', async () => {
+    const { umami } = recordingUmami({
+      channel: { period: [metricRow('direct', 6_000), metricRow('referral', 2_000)], block: [] },
+      referrer: { period: [metricRow('google.com', 400), metricRow('github.com', 400)], block: [] },
+      utmCampaign: { period: [metricRow('december-newsletter', 250)], block: [] },
+    });
+
+    const sources = await sourcesFrom(umami, 8_000);
+
+    expect(sources.channels.total).toBe(8_000);
+    expect(sources.referrers.total).toBe(8_000);
+    expect(sources.campaigns.total).toBe(8_000);
+    expect(sources.channels.items[0]).toMatchObject({ label: 'direct', sharePercent: 75 });
+    expect(sources.referrers.items[0]).toMatchObject({ label: 'github.com', sharePercent: 5 });
+    expect(sources.campaigns.items[0]).toMatchObject({ sharePercent: 3.1 });
+  });
+
+  it('gives no share when the period has no visits', async () => {
+    const { umami } = recordingUmami({
+      referrer: { period: [metricRow('google.com', 40)], block: [] },
+    });
+
+    const { referrers } = await sourcesFrom(umami, 0);
+
+    expect(referrers.items[0]).toMatchObject({ sharePercent: null });
+  });
+
+  it('keeps referring websites that differ only in case apart', async () => {
+    const { umami } = recordingUmami({
+      referrer: { period: [metricRow('GitHub.com', 300), metricRow('github.com', 200)], block: [] },
+    });
+
+    const { referrers } = await sourcesFrom(umami);
+
+    expect(referrers.items.map((item) => [item.label, item.value])).toEqual([
+      ['GitHub.com', 300],
+      ['github.com', 200],
+    ]);
   });
 });
 

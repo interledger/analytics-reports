@@ -82,6 +82,8 @@ table, so don't repeat them.
   the change.
 - UTM campaigns that differ only in case (`LinkedIn`, `linkedin`) are one
   item, labeled in lowercase.
+- A source's `sharePercent` is out of all visits in the period, so
+  referrers' and campaigns' shares add up to less than 100%.
 - Direct visits have no referring website: they show as the `direct`
   channel, never among the referrers.
 - A browser language is the browser's setting, not the language of the
