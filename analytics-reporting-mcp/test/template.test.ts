@@ -294,17 +294,19 @@ describe('reportPage', () => {
   it('compares every metric in a table with header cells scoped to columns and rows', () => {
     const table = elementWithClass(pageFor(), 'comparison', 'table');
 
-    expect([...table.matchAll(/<th scope="col">(.*?)<\/th>/g)].map(([, name]) => name)).toEqual([
+    expect(
+      [...table.matchAll(/<th scope="col">(.*?)<\/th>/g)].map(([, name]) => textOf(name ?? '')),
+    ).toEqual([
       'Metric',
       'This period',
       'Typical, three months',
-      'Change',
+      'Change against the three-month typical',
       'Typical, six months',
-      'Change',
+      'Change against the six-month typical',
       'Previous two weeks',
-      'Change',
+      'Change against the previous two weeks',
       'Same two weeks last year',
-      'Change',
+      'Change against the same two weeks last year',
     ]);
     expect([...table.matchAll(/<th scope="row">(.*?)<\/th>/g)].map(([, name]) => name)).toEqual([
       'Visitors',
@@ -318,6 +320,14 @@ describe('reportPage', () => {
     );
     expect(textOf(table)).toContain(
       'Bounce rate 50.0% 50.0% 0.0 pts 50.0% 0.0 pts 50.0% 0.0 pts 50.0% 0.0 pts',
+    );
+  });
+
+  it('shows each change header as "Change", naming its comparison for screen readers only', () => {
+    const table = elementWithClass(pageFor(), 'comparison', 'table');
+
+    expect(table).toContain(
+      '<th scope="col">Change<span class="visually-hidden"> against the previous two weeks</span></th>',
     );
   });
 

@@ -35,11 +35,29 @@ const BASELINES = [
   { baseline: 'sixMonths', label: 'six months' },
 ] as const;
 
+// `against` completes each "Change" header for screen readers, which announce
+// a cell's header: four plain "Change" headers would sound the same.
 const TABLE_COMPARISONS = [
-  { comparison: 'threeMonths', heading: 'Typical, three months' },
-  { comparison: 'sixMonths', heading: 'Typical, six months' },
-  { comparison: 'previousPeriod', heading: 'Previous two weeks' },
-  { comparison: 'lastYear', heading: 'Same two weeks last year' },
+  {
+    comparison: 'threeMonths',
+    heading: 'Typical, three months',
+    against: 'against the three-month typical',
+  },
+  {
+    comparison: 'sixMonths',
+    heading: 'Typical, six months',
+    against: 'against the six-month typical',
+  },
+  {
+    comparison: 'previousPeriod',
+    heading: 'Previous two weeks',
+    against: 'against the previous two weeks',
+  },
+  {
+    comparison: 'lastYear',
+    heading: 'Same two weeks last year',
+    against: 'against the same two weeks last year',
+  },
 ] as const;
 
 type Comparison = (typeof TABLE_COMPARISONS)[number]['comparison'];
@@ -158,7 +176,7 @@ function comparisonTable(data: ReportData): SafeHtml {
 <h2>Comparison with a typical two weeks</h2>
 <table class="comparison">
 <caption>Each metric in the two weeks against a typical two weeks over the last three and six months, the previous two weeks and the same two weeks last year</caption>
-<thead><tr><th scope="col">Metric</th><th scope="col">This period</th>${TABLE_COMPARISONS.map(({ heading }) => html`<th scope="col">${heading}</th><th scope="col">Change</th>`)}</tr></thead>
+<thead><tr><th scope="col">Metric</th><th scope="col">This period</th>${TABLE_COMPARISONS.map(({ heading, against }) => html`<th scope="col">${heading}</th><th scope="col">Change<span class="visually-hidden"> ${against}</span></th>`)}</tr></thead>
 <tbody>${METRICS.map(({ metric, label }) => comparisonRow(data, metric, label))}</tbody>
 </table>
 </section>`;
