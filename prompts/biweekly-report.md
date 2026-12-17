@@ -64,11 +64,12 @@ When you write about them:
 
 ## How to read the lists
 
-`sources`, `topPages` and `audience` hold lists. `sources` and `audience`
-count visits: every channel with visits, the top referring websites and
-UTM campaigns, then the top countries and browser languages. `topPages`
-counts views. The template prints each list as a table, so don't repeat
-them.
+`sources`, `topPages`, `clicks` and `audience` hold lists. `sources` and
+`audience` count visits: every channel with visits, the top referring
+websites and UTM campaigns, then the top countries and browser languages.
+`topPages` counts views. `clicks.destinations` and `clicks.bySection`
+count clicks out to other sites. The template prints each list as a
+table, so don't repeat them.
 
 - Cite a list item only if it matters for the summary. Name it by its
   `name` placeholder, such as `{{audience.countries.items.0.name}}`, and
@@ -95,6 +96,26 @@ them.
   `{{topPages.items.0.name}}`.
 - A page's `entries` and `exits` are the visits that started and ended on
   it in the period. They have no typical: give no change for them.
+- A click destination is a group of sites, not one page: "Other sites"
+  is every site the analytics don't name. A page section is the first part
+  of the path, such as `grant` or `blog`, English and Spanish together.
+
+## How to read the rates
+
+`clicks.rates` has three steps: `grant` (grant pages to Submittable),
+`newsletter` and `contact`. Each rate is the visitors who clicked ÷ the
+visitors to the page(s).
+
+- Newsletter and contact rates are **submit clicks**, never signups or
+  messages sent: the site doesn't record whether the form went through.
+  The grant rate is clicks to Submittable, not applications.
+- Cite a rate as `{{clicks.rates.grant.ratePercent}}`, and its change as
+  `{{clicks.rates.grant.change.pointChange}}`: a rate changes in points,
+  like bounce rate.
+- Never call a rate change unusual: rates are never flagged.
+- `lowVolume: true`, or a `null` `typicalRatePercent` (no baseline): never
+  describe the change. A `null` `ratePercent` means the page had no
+  visitors.
 
 ## Explaining a change
 

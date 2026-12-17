@@ -12,6 +12,7 @@ import type { TrafficMetric } from '../sections.js';
 import { withArrow } from './arrow.js';
 import { audience } from './audience.js';
 import { visitorsChart } from './charts.js';
+import { clicks } from './clicks.js';
 import { html, trusted, type SafeHtml } from './html.js';
 import { sources } from './sources.js';
 import { topPages } from './topPages.js';
@@ -69,6 +70,7 @@ ${chart(data)}
 ${comparisonTable(data)}
 ${sources(data)}
 ${topPages(data)}
+${clicks(data)}
 ${audience(data)}
 ${trafficNote(sections)}
 ${howToRead(thresholds)}

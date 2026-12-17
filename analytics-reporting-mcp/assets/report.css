@@ -293,6 +293,21 @@ section.lists {
   font-size: 9pt;
 }
 
+/* The rate header is long: let headings wrap so step names stay on one line. */
+.rates thead th {
+  white-space: normal;
+}
+
+.rates th[scope='row'] {
+  white-space: nowrap;
+}
+
+.clicks-note {
+  margin-top: 4pt;
+  color: var(--muted);
+  font-size: 9pt;
+}
+
 /* Notes and footer */
 
 .how-to-read {

@@ -54,6 +54,60 @@ const LIST_ROWS: Record<string, MetricRow[]> = {
   exit: [visitsRow('/grant/', 250)],
 };
 
+// Clicks out and rates, built by hand: one item per list, and one rate each
+// with a change, no page visitors, and low volume.
+const CLICKS: ReportData['clicks'] = {
+  destinations: {
+    total: 600,
+    items: [
+      {
+        label: 'other_external',
+        name: 'Other sites',
+        value: 316,
+        sharePercent: 52.7,
+        typical: 250,
+        change: { percentChange: 26.4, lowVolume: false, noRecentHistory: false },
+      },
+    ],
+  },
+  bySection: {
+    total: 600,
+    items: [
+      {
+        label: 'grant',
+        name: 'grant',
+        value: 223,
+        sharePercent: 37.2,
+        typical: null,
+        change: { percentChange: null, lowVolume: false, noRecentHistory: false },
+      },
+    ],
+  },
+  rates: {
+    grant: {
+      clickers: 26,
+      visitors: 200,
+      ratePercent: 13,
+      typicalRatePercent: 11.8,
+      change: { pointChange: 1.2, lowVolume: false },
+    },
+    newsletter: {
+      clickers: 0,
+      visitors: 0,
+      ratePercent: null,
+      typicalRatePercent: 4.5,
+      change: { pointChange: null, lowVolume: true },
+    },
+    contact: {
+      clickers: 3,
+      visitors: 40,
+      ratePercent: 7.5,
+      typicalRatePercent: null,
+      change: { pointChange: null, lowVolume: true },
+    },
+  },
+};
+
 function visitsRow(label: string, visits: number): MetricRow {
   return { label, pageviews: visits, visitors: visits, visits, bounces: 0, totaltimeSeconds: 0 };
 }
@@ -156,6 +210,7 @@ describe('reportPage', () => {
       '2 Comparison with a typical two weeks',
       '2 Where visitors came from',
       '2 Top pages',
+      '2 Clicks out and conversions',
       '2 Audience',
       '2 About the figures',
       '2 How to read this report',
@@ -334,6 +389,68 @@ describe('reportPage', () => {
     expect(section).toContain('<td>400</td><td>250</td></tr>');
     expect(section).toContain(`<th scope="row">${LONG_PATH}</th>`);
     expect(section).not.toContain('<a');
+  });
+
+  it('shows clicks out as two tables, by destination and by page section', () => {
+    const section = elementWithClass(pageFor({ data: { ...flagged, clicks: CLICKS } }), 'clicks');
+
+    expect(section).toContain(
+      '<caption>Top destinations of clicks out to other sites, against a typical two weeks over the last three months</caption>',
+    );
+    expect(section).toContain(
+      '<caption>Clicks out to other sites by page section, against a typical two weeks over the last three months</caption>',
+    );
+    expect(section).toContain(
+      '<thead><tr><th scope="col">Destination</th><th scope="col">Clicks</th>',
+    );
+    expect(section).toContain('<th scope="row">Other sites</th><td>316</td><td>52.7%</td>');
+    expect(section).toContain(
+      '<th scope="row">grant</th><td>223</td><td>37.2%</td><td>No baseline</td>',
+    );
+  });
+
+  it('shows each conversion step as a rate of page visitors, with its typical and change in points', () => {
+    const section = elementWithClass(pageFor({ data: { ...flagged, clicks: CLICKS } }), 'clicks');
+    const table = elementWithClass(section, 'rates', 'table');
+
+    expect(table).toContain(
+      '<caption>Share of visitors who took each step, against a typical two weeks over the last three months</caption>',
+    );
+    expect(table).toContain(
+      '<thead><tr><th scope="col">Step</th><th scope="col">Clicked</th><th scope="col">Page visitors</th>' +
+        '<th scope="col">Rate (clicked ÷ page visitors)</th><th scope="col">Typical rate</th>' +
+        '<th scope="col">Change (pts)</th></tr></thead>',
+    );
+    expect(table).toContain(
+      '<tr><th scope="row">Grant pages → Submittable</th><td>26</td><td>200</td><td>13.0%</td>' +
+        '<td>11.8%</td><td><span aria-hidden="true">▲</span> +1.2 pts</td></tr>',
+    );
+    expect(table).toContain(
+      '<tr><th scope="row">Newsletter page: submit clicks</th><td>0</td><td>0</td><td>No data</td>' +
+        '<td>4.5%</td><td>Low volume</td></tr>',
+    );
+    expect(table).toContain(
+      '<tr><th scope="row">Contact page: submit clicks</th><td>3</td><td>40</td><td>7.5%</td>' +
+        '<td>No baseline</td><td>Low volume</td></tr>',
+    );
+  });
+
+  it('says submit clicks are not signups, and says signups nowhere else', () => {
+    const page = pageFor({ data: { ...flagged, clicks: CLICKS } });
+    const note = elementWithClass(page, 'clicks-note', 'p');
+
+    expect(textOf(note)).toBe(
+      "Submit clicks are not completed signups: the site doesn't yet record a successful " +
+        'newsletter signup or contact message.',
+    );
+    expect(page.replace(note, '')).not.toMatch(/signup/i);
+  });
+
+  it('says there is no data for each empty clicks list, and still shows the rates', () => {
+    const section = elementWithClass(pageFor(), 'clicks');
+
+    expect(textOf(section).match(/No data for this period/g)).toHaveLength(2);
+    expect(section).toContain('<table class="comparison ranked-list rates">');
   });
 
   it('says there is no data when no page was viewed', () => {
