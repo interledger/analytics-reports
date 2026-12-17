@@ -501,6 +501,16 @@ describe('reportPage', () => {
     );
   });
 
+  it('explains rates: a share of page visitors, changing in points, low volume on page visitors', () => {
+    const section = textOf(elementWithClass(pageFor(), 'how-to-read'));
+
+    expect(section).toContain(
+      "Rates are the share of a page's visitors who took a step, such as clicking a form's " +
+        'submit button. They change in percentage points (pts), and are low volume when the page ' +
+        'had fewer than 100 visitors.',
+    );
+  });
+
   it('loads nothing from the network: no URL anywhere, with the real assets', () => {
     const assets = loadReportAssets(resolve(import.meta.dirname, '../assets'));
 
