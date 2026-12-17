@@ -99,14 +99,15 @@ export function buildRankedList(
   return { total, items };
 }
 
-function normalize(label: string | null): string {
+/** A label as items carry it: UNKNOWN_LABEL when Umami has none. */
+export function normalizeLabel(label: string | null): string {
   return label === null || label === '' ? UNKNOWN_LABEL : label;
 }
 
 function mergeRows(rows: readonly LabeledValue[], options: RankedListOptions): Totals {
   const totals = new Map<string, number>();
   for (const row of rows) {
-    const label = normalize(row.label);
+    const label = normalizeLabel(row.label);
     if (options.exclude?.(label) === true) continue;
     const key = label === UNKNOWN_LABEL ? label : (options.mergeKey?.(label) ?? label);
     totals.set(key, (totals.get(key) ?? 0) + row.value);
