@@ -14,6 +14,7 @@ import { audience } from './audience.js';
 import { visitorsChart } from './charts.js';
 import { html, trusted, type SafeHtml } from './html.js';
 import { sources } from './sources.js';
+import { topPages } from './topPages.js';
 
 const TITLE = 'Traffic report';
 const ORGANIZATION = 'Interledger Foundation';
@@ -67,6 +68,7 @@ ${anomalies(data, sections)}
 ${chart(data)}
 ${comparisonTable(data)}
 ${sources(data)}
+${topPages(data)}
 ${audience(data)}
 ${trafficNote(sections)}
 ${howToRead(thresholds)}
