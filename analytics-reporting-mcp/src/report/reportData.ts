@@ -3,8 +3,15 @@
 
 import { z } from 'zod';
 import type { UmamiReader } from '../umami/reader.js';
+import { audienceSectionSchema, collectAudience } from './audience.js';
 import { buildTrafficSection, trafficSectionSchema, type TrafficThresholds } from './traffic.js';
-import { baselineBlocks, reportWindows, windowTimeRange, type DateWindow } from './windows.js';
+import {
+  baselineBlocks,
+  listWindows,
+  reportWindows,
+  windowTimeRange,
+  type DateWindow,
+} from './windows.js';
 
 const REPORT_NOTES = [
   'Visitor counts are estimates: Umami tracks without cookies, and ad blockers hide some visits.',
@@ -40,6 +47,9 @@ export const reportDataSchema = z.object({
   traffic: trafficSectionSchema.describe(
     'The period against the 3- and 6-month baselines: visitors, visits, views, bounce rate and visit duration.',
   ),
+  audience: audienceSectionSchema.describe(
+    'Top countries and browser languages by visits, against a typical two weeks over the last three months.',
+  ),
 });
 
 export type ReportData = z.infer<typeof reportDataSchema>;
@@ -59,12 +69,14 @@ export async function collectReportData(
   umami: UmamiReader,
   collectedAt: Date,
 ): Promise<ReportData> {
-  const { period, blocks } = reportWindows(to);
+  const windows = reportWindows(to);
+  const { period, blocks } = windows;
   const statsOf = (window: DateWindow) =>
     umami.stats(reportSite.websiteId, windowTimeRange(window));
-  const [periodStats, blockStats] = await Promise.all([
+  const [periodStats, blockStats, audience] = await Promise.all([
     statsOf(period),
     Promise.all(blocks.map(async (window) => ({ window, stats: await statsOf(window) }))),
+    collectAudience(umami, reportSite.websiteId, listWindows(windows), reportSite),
   ]);
   const baselines = baselineBlocks(blocks);
   return {
@@ -79,6 +91,7 @@ export async function collectReportData(
     },
     notes: [...REPORT_NOTES],
     traffic: buildTrafficSection(periodStats, blockStats, reportSite),
+    audience,
   };
 }
 

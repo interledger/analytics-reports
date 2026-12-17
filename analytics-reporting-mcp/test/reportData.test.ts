@@ -146,6 +146,46 @@ describe('collectReportData', () => {
     expect(high.traffic.changes.bounceRatePercent.anomaly).toBeNull();
   });
 
+  it('collects the audience section', async () => {
+    const umami = fakeUmami({
+      stats: recordingFetcher(),
+      metricRows: (_websiteId, _range, query) =>
+        Promise.resolve({
+          rows:
+            query.type === 'country'
+              ? [
+                  {
+                    label: 'DE',
+                    pageviews: 900,
+                    visitors: 300,
+                    visits: 400,
+                    bounces: 0,
+                    totaltimeSeconds: 0,
+                  },
+                ]
+              : [],
+          capped: false,
+        }),
+    });
+
+    const data = await collectReportData(SITE, '2026-12-13', umami, COLLECTED_AT);
+
+    expect(data.audience.countries.items).toEqual([
+      expect.objectContaining({ label: 'DE', name: 'Germany', value: 400 }),
+    ]);
+    expect(data.audience.languages.items).toEqual([]);
+  });
+
+  it('fails the whole report when one list request fails', async () => {
+    const failure = new UmamiRequestError('Umami did not answer within 1000 ms.');
+    const umami = fakeUmami({
+      stats: recordingFetcher(),
+      metricRows: () => Promise.reject(failure),
+    });
+
+    await expect(collectReportData(SITE, '2026-12-13', umami, COLLECTED_AT)).rejects.toBe(failure);
+  });
+
   it('fails the whole report when one request fails', async () => {
     const failure = new UmamiRequestError('Umami did not answer within 1000 ms.');
     const fetcher: WebsiteStatsFetcher = (_websiteId, range) =>

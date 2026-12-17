@@ -167,6 +167,15 @@ describe('buildRankedList', () => {
     expect(list.items[0]).toMatchObject({ label: 'DE', name: 'Germany' });
   });
 
+  it('never renames the Unknown item with nameOf', () => {
+    const list = buildRankedList([{ label: null, value: 300 }], sameBlocks({}), {
+      ...OPTIONS,
+      nameOf: (label) => label.toLowerCase(),
+    });
+
+    expect(list.items[0]).toMatchObject({ label: UNKNOWN_LABEL, name: UNKNOWN_LABEL });
+  });
+
   it('names an item by its label without nameOf', () => {
     const list = buildRankedList(rows({ DE: 300 }), sameBlocks({}), OPTIONS);
 

@@ -35,7 +35,7 @@ export interface RankedListOptions {
   mergeKey?: (label: string) => string;
   /** Labels to drop, before ranking and totals. */
   exclude?: (label: string) => boolean;
-  /** The name readers see. Default: the label. */
+  /** The name readers see. Default: the label. Not applied to UNKNOWN_LABEL. */
   nameOf?: (label: string) => string;
 }
 
@@ -154,7 +154,7 @@ function itemOf(
       : Math.round(blocksSum / baseline.blocks.length);
   return {
     label,
-    name: options.nameOf?.(label) ?? label,
+    name: label === UNKNOWN_LABEL ? label : (options.nameOf?.(label) ?? label),
     value,
     sharePercent: total === 0 ? null : roundToTenth((value / total) * PERCENT),
     typical,
