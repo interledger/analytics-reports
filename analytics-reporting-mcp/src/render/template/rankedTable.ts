@@ -16,6 +16,9 @@ export interface RankedTableOptions {
   pathPrefix: string;
 }
 
+/** How every list compares, for its caption. */
+export const LIST_COMPARISON = 'against a typical two weeks over the last three months';
+
 const NO_DATA = 'No data';
 
 export function rankedTable(list: RankedList, options: RankedTableOptions): SafeHtml {
