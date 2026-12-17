@@ -2,28 +2,45 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { errorMessage } from '../errors.js';
 
-const REPORT_PROMPT_FILE = 'biweekly-report.md';
+const REPORT_PROMPT = { file: 'biweekly-report.md', label: 'report prompt' };
+const ANSWER_PROMPT = { file: 'answering-questions.md', label: 'answer prompt' };
+
+type Prompt = typeof REPORT_PROMPT;
+
+export interface Instructions {
+  /** The prompt for writing the biweekly report, in Markdown. */
+  report: string;
+  /** The prompt for answering a question about the analytics, in Markdown. */
+  answer: string;
+}
 
 export class PromptError extends Error {
   override name = 'PromptError';
 }
 
-// Read once at start-up: a missing or empty prompt stops the server before any report.
-export function loadReportInstructions(directory: string): string {
-  const path = join(directory, REPORT_PROMPT_FILE);
-  const text = readPrompt(path);
+// Read once at start-up: a missing or empty prompt stops the server before any run.
+export function loadInstructions(directory: string): Instructions {
+  return {
+    report: loadPrompt(directory, REPORT_PROMPT),
+    answer: loadPrompt(directory, ANSWER_PROMPT),
+  };
+}
+
+function loadPrompt(directory: string, prompt: Prompt): string {
+  const path = join(directory, prompt.file);
+  const text = readPrompt(path, prompt.label);
   if (text.trim() === '') {
-    throw new PromptError(`The report prompt ${path} is empty.`);
+    throw new PromptError(`The ${prompt.label} ${path} is empty.`);
   }
   return text;
 }
 
-function readPrompt(path: string): string {
+function readPrompt(path: string, label: string): string {
   try {
     return readFileSync(path, 'utf8');
   } catch (error) {
     throw new PromptError(
-      `Cannot read the report prompt ${path}: ${errorMessage(error)}. ` +
+      `Cannot read the ${label} ${path}: ${errorMessage(error)}. ` +
         'Set prompts.directory in the config file to the folder that holds it.',
     );
   }

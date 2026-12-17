@@ -167,7 +167,7 @@ cp secrets.example.yaml secrets.yaml   # then fill in the Umami API key
 npm run dev                            # or: npm run build && npm start
 ```
 
-A `config.yaml` copied before `sites` existed makes the server refuse to start (`sites … is required`). Copy the `sites` block from `config.example.yaml` into it. One copied before `prompts` existed fails with `Cannot read the report prompt /app/prompts/biweekly-report.md`: copy the `prompts` block too. One copied before `renderer` existed starts, but `renderReport` fails with `Cannot start the browser at /usr/bin/chromium`: copy the `renderer` block and set `browserPath` to your Chrome.
+A `config.yaml` copied before `sites` existed makes the server refuse to start (`sites … is required`). Copy the `sites` block from `config.example.yaml` into it. One copied before `prompts` existed fails with `Cannot read the report prompt /app/prompts/biweekly-report.md`: copy the `prompts` block too. A `prompts.directory` without `answering-questions.md` fails with `Cannot read the answer prompt …/answering-questions.md`: point it at the repository's `prompts` folder. One copied before `renderer` existed starts, but `renderReport` fails with `Cannot start the browser at /usr/bin/chromium`: copy the `renderer` block and set `browserPath` to your Chrome.
 
 Add it to Claude Code:
 

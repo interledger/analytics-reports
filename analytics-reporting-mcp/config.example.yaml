@@ -33,9 +33,9 @@ context:
   lookbackDays: 31
 
 prompts:
-  # The prompts folder of the repository, which holds the report prompt
-  # (biweekly-report.md) that getReportInstructions returns. The image holds it
-  # at /app/prompts, the default.
+  # The prompts folder of the repository, which holds biweekly-report.md and
+  # answering-questions.md, served by getReportInstructions and
+  # getAnswerInstructions. The image holds it at /app/prompts, the default.
   directory: ../prompts
 
 renderer:
