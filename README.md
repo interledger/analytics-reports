@@ -18,7 +18,7 @@ This project automates that work. It pulls data from Umami, uses AI to analyze i
 
 **F.A.B** (Frontend Assistant Bot) is the agent in Slack. Anyone can talk to it in `#no-more-manualytics`. F.A.B is a [Hermes Agent](https://github.com/NousResearch/hermes-agent) with several profiles, one for each job. The `analyticsbot` profile answers in `#no-more-manualytics` and uses two MCP servers:
 
-- **`analytics-reporting-mcp`:** this repo's MCP server. It serves the instructions for writing the report and for answering questions, the report's figures, the [context files](#context-files), and renders the **PDF** report from a predefined template. See [its README](analytics-reporting-mcp/README.md#tools) for the tools.
+- **`analytics-reporting-mcp`:** this repo's MCP server. It serves the instructions for writing the report, the report's figures, the [context files](#context-files), and renders the **PDF** report from a predefined template. See [its README](analytics-reporting-mcp/README.md#tools) for the tools.
 - **Umami MCP:** Umami's official MCP server. It gives direct, read-only access to the Umami data, for questions the report's figures don't cover.
 
 ```mermaid
@@ -51,7 +51,7 @@ flowchart LR
 ```
 
 - **Scheduled reports:** a Hermes cron job tells F.A.B to write a report. See [How it works](#how-it-works).
-- **Questions:** anyone in `#no-more-manualytics` can ask F.A.B about the analytics. It reads the context from `analytics-reporting-mcp` first, then takes the figures from `getReportData` or the Umami MCP. _TBD:_ the question rules are in `getAnswerInstructions`, but the `analytics-reporting` skill keeps its own copy until it is pointed at the tool.
+- **Questions:** anyone in `#no-more-manualytics` can ask F.A.B about the analytics. It reads the context from `analytics-reporting-mcp` first, then takes the figures from `getReportData` or the Umami MCP.
 - **Scope:** the `analyticsbot` profile has no file, web search, browser or terminal tools. It can only use its two MCP servers. It only reads analytics, and cannot change Umami.
 
 The profile, its instructions and its `analytics-reporting` skill live in [interledger/frontend-assistants](https://github.com/interledger/frontend-assistants). F.A.B, Umami and `analytics-reporting-mcp` run in the frontend team's environment, deployed from [interledger/frontend-deploy](https://github.com/interledger/frontend-deploy).
@@ -128,7 +128,6 @@ A file whose frontmatter is not valid fails the pull request's checks.
 | File | What it is |
 | --- | --- |
 | [`prompts/biweekly-report.md`](prompts/biweekly-report.md) | The instructions for writing the biweekly report. `getReportInstructions` serves it |
-| [`prompts/answering-questions.md`](prompts/answering-questions.md) | The instructions for answering a question in Slack. `getAnswerInstructions` serves it |
 | [`prompts/interledger-org/newsletter-performance.md`](prompts/interledger-org/newsletter-performance.md) | A brief on how one newsletter issue performed, from Umami's journey report. No tool serves it. _TBD:_ how it is run |
 
 ## Reusing it for other sites

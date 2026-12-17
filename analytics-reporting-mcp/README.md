@@ -12,7 +12,6 @@ An MCP server that pulls the figures of the biweekly report from the Umami API a
 | `getVersion` | Returns the server's `name` and `version`. A released image reports its release version. A local build reports `0.0.0-dev`. |
 | `getReportData` | Takes a `site` (a key of `sites` in the config file, for example `interledger-org`) and an optional `to`, the last day of the period (`YYYY-MM-DD`, UTC, before today; default yesterday). Returns the Umami figures of the report for the 14 days ending on `to`, with the changes already worked out: traffic against the 3- and 6-month baselines, the previous two weeks and the same two weeks last year; lists and rates against the 3-month baseline. See [Report data](#report-data). An unknown site, a period that is not over, or a failed Umami request is an error. |
 | `getReportInstructions` | Takes nothing. Returns the prompt for writing the biweekly report, in Markdown: [`prompts/biweekly-report.md`](../prompts/biweekly-report.md). See [Prompts](#prompts). |
-| `getAnswerInstructions` | Takes nothing. Returns the prompt for answering a question about a site's analytics, in Markdown: [`prompts/answering-questions.md`](../prompts/answering-questions.md). See [Prompts](#prompts). |
 | `renderReport` | Takes a `site`, `to` (required: copy `period.to` from `getReportData`) and the `sections` Claude wrote. Fetches the figures again, checks the sections against them, and returns the report as a tagged PDF: an embedded resource `report:///<site>/<to>.pdf` (`application/pdf`), plus a line with the file name (`<site>-traffic-report-<to>.pdf`) and page count. See [Report PDF](#report-pdf). |
 | `getReportContext` | Takes a `site` (a folder of `context/`, for example `interledger-org`) and a reporting period (`from` and `to`, `YYYY-MM-DD`). Returns the context documents for that report, each with its whole text: the files for every site, the site's own files, and of the dated files (those with `sent_at`, such as newsletter issues) only the ones sent in the period or in the `context.lookbackDays` before it. An unknown site is an error that lists the known sites. |
 
@@ -111,12 +110,9 @@ The image holds the context folder of the commit it was built from, at `/app/con
 
 ## Prompts
 
-The agent has only MCP tools, no files, so the server serves the prompts. Both are site-agnostic.
+`getReportInstructions` returns [`prompts/biweekly-report.md`](../prompts/biweekly-report.md): the steps of a report run, how to read the figures, the placeholder and no-digit rules, and what goes in the sections it sends to `renderReport`. It is site-agnostic. The agent has only MCP tools, no files, so the server serves the prompt.
 
-- `getReportInstructions` returns [`prompts/biweekly-report.md`](../prompts/biweekly-report.md): the steps of a report run, how to read the figures, the placeholder and no-digit rules, and what goes in the sections it sends to `renderReport`.
-- `getAnswerInstructions` returns [`prompts/answering-questions.md`](../prompts/answering-questions.md): which tools to call for a question in Slack, the rules for figures, and the answer format. A request to write or post the report sends the agent to `getReportInstructions` instead.
-
-The server reads both files once, when it starts, and refuses to start without either. The unit tests load the real files, so a missing or renamed prompt fails the checks of its pull request.
+The server reads the file once, when it starts, and refuses to start without it. The unit tests load the real file, so a missing or renamed prompt fails the checks of its pull request.
 
 The image holds the prompts folder of the commit it was built from, at `/app/prompts`. A change to a prompt reaches the server through a new release.
 
@@ -171,7 +167,7 @@ cp secrets.example.yaml secrets.yaml   # then fill in the Umami API key
 npm run dev                            # or: npm run build && npm start
 ```
 
-A `config.yaml` copied before `sites` existed makes the server refuse to start (`sites … is required`). Copy the `sites` block from `config.example.yaml` into it. One copied before `prompts` existed fails with `Cannot read the report prompt /app/prompts/biweekly-report.md`: copy the `prompts` block too. A `prompts.directory` without `answering-questions.md` fails with `Cannot read the answer prompt …/answering-questions.md`: point it at the repository's `prompts` folder. One copied before `renderer` existed starts, but `renderReport` fails with `Cannot start the browser at /usr/bin/chromium`: copy the `renderer` block and set `browserPath` to your Chrome.
+A `config.yaml` copied before `sites` existed makes the server refuse to start (`sites … is required`). Copy the `sites` block from `config.example.yaml` into it. One copied before `prompts` existed fails with `Cannot read the report prompt /app/prompts/biweekly-report.md`: copy the `prompts` block too. One copied before `renderer` existed starts, but `renderReport` fails with `Cannot start the browser at /usr/bin/chromium`: copy the `renderer` block and set `browserPath` to your Chrome.
 
 Add it to Claude Code:
 
@@ -232,7 +228,7 @@ src/
   server.ts               # Builds an McpServer with every tool and resource
   context/                # Reads the context folder and picks the documents for a report
   resources/              # The context files as MCP resources
-  prompts/                # Reads the report and answer prompts
+  prompts/                # Reads the report prompt
   logger.ts               # pino logger: readable or JSON lines, to stderr
   errors.ts               # The message of any thrown value
   version.ts              # Name and version from package.json

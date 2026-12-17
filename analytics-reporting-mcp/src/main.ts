@@ -2,7 +2,7 @@ import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { checkSitesHaveContext, loadContextCatalog } from './context/catalog.js';
 import { errorMessage } from './errors.js';
 import { createLogger, type Logger } from './logger.js';
-import { loadInstructions } from './prompts/instructions.js';
+import { loadReportInstructions } from './prompts/instructions.js';
 import { renderPdf } from './render/pdf.js';
 import { DEFAULT_ASSETS_DIRECTORY, loadReportAssets } from './render/template/assets.js';
 import { createServerFactory } from './server.js';
@@ -30,7 +30,7 @@ async function main(): Promise<void> {
     'Context loaded',
   );
   checkSitesHaveContext(catalog, Object.keys(settings.sites), settings.context.directory);
-  const instructions = loadInstructions(settings.prompts.directory);
+  const reportInstructions = loadReportInstructions(settings.prompts.directory);
   logger.info({ directory: settings.prompts.directory }, 'Prompts loaded');
   const reportAssets = loadReportAssets();
   logger.info({ directory: DEFAULT_ASSETS_DIRECTORY }, 'Report assets loaded');
@@ -43,8 +43,7 @@ async function main(): Promise<void> {
       umami: withConcurrencyLimit(createUmamiReader(settings.umami), MAX_PARALLEL_UMAMI_REQUESTS),
       now: () => new Date(),
     },
-    reportInstructions: instructions.report,
-    answerInstructions: instructions.answer,
+    reportInstructions,
     renderer: {
       assets: reportAssets,
       renderPdf: (html) => renderPdf(html, settings.renderer),
