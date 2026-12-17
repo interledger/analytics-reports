@@ -10,7 +10,9 @@ import { buildTopPages, fetchTopPagesRows, topPagesSectionSchema } from './topPa
 import { buildTrafficSection, trafficSectionSchema, type TrafficThresholds } from './traffic.js';
 import {
   baselineBlocks,
+  lastYearWindow,
   listWindows,
+  newestBlock,
   reportWindows,
   windowTimeRange,
   type DateWindow,
@@ -45,6 +47,10 @@ export const reportDataSchema = z.object({
         'the same closed days again; Umami can still revise a past period slightly.',
     ),
   period: dateWindowSchema.describe('The 14 days the report covers.'),
+  previousPeriod: dateWindowSchema.describe('The 14 days before the period: the newest block.'),
+  lastYear: dateWindowSchema.describe(
+    'The same 14 days last year: the period moved back 364 days, so weekdays line up.',
+  ),
   baselines: z.object({ threeMonths: baselineSchema, sixMonths: baselineSchema }),
   notes: z.array(z.string()).describe('How to read the figures.'),
   traffic: trafficSectionSchema.describe(
@@ -89,17 +95,20 @@ export async function collectReportData(
 ): Promise<ReportData> {
   const windows = reportWindows(to);
   const { period, blocks } = windows;
+  const lastYear = lastYearWindow(period);
   const statsOf = (window: DateWindow) =>
     umami.stats(reportSite.websiteId, windowTimeRange(window));
   const lists = listWindows(windows);
-  const [periodStats, blockStats, sourcesRows, topPagesRows, clicks, audience] = await Promise.all([
-    statsOf(period),
-    Promise.all(blocks.map(async (window) => ({ window, stats: await statsOf(window) }))),
-    fetchSourcesRows(umami, reportSite.websiteId, lists),
-    fetchTopPagesRows(umami, reportSite.websiteId, lists),
-    collectClicks(umami, reportSite.websiteId, lists, reportSite),
-    collectAudience(umami, reportSite.websiteId, lists, reportSite),
-  ]);
+  const [periodStats, blockStats, lastYearStats, sourcesRows, topPagesRows, clicks, audience] =
+    await Promise.all([
+      statsOf(period),
+      Promise.all(blocks.map(async (window) => ({ window, stats: await statsOf(window) }))),
+      statsOf(lastYear),
+      fetchSourcesRows(umami, reportSite.websiteId, lists),
+      fetchTopPagesRows(umami, reportSite.websiteId, lists),
+      collectClicks(umami, reportSite.websiteId, lists, reportSite),
+      collectAudience(umami, reportSite.websiteId, lists, reportSite),
+    ]);
   const baselines = baselineBlocks(blocks);
   return {
     site: reportSite.site,
@@ -107,12 +116,14 @@ export async function collectReportData(
     websiteId: reportSite.websiteId,
     collectedAt: collectedAt.toISOString(),
     period,
+    previousPeriod: newestBlock(blocks),
+    lastYear,
     baselines: {
       threeMonths: baselineOf(baselines.threeMonths),
       sixMonths: baselineOf(baselines.sixMonths),
     },
     notes: [...REPORT_NOTES],
-    traffic: buildTrafficSection(periodStats, blockStats, reportSite),
+    traffic: buildTrafficSection(periodStats, blockStats, reportSite, lastYearStats),
     sources: buildSources(sourcesRows, periodStats.visits, reportSite),
     topPages: buildTopPages(topPagesRows, periodStats.pageviews, reportSite),
     clicks,

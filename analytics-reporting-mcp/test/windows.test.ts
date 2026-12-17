@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   addDays,
   baselineBlocks,
+  lastYearWindow,
   listWindows,
+  newestBlock,
   PERIOD_DAYS,
   reportWindows,
   SIX_MONTH_BLOCKS,
@@ -81,6 +83,35 @@ describe('windowTimeRange', () => {
 describe('todayUtc', () => {
   it('is the UTC date, whatever the local time zone', () => {
     expect(todayUtc(new Date('2026-12-14T23:30:00-05:00'))).toBe('2026-12-15');
+  });
+});
+
+describe('lastYearWindow', () => {
+  it('is the 14 days ending 364 days before the period ends', () => {
+    expect(lastYearWindow({ from: '2026-11-30', to: '2026-12-13' })).toEqual({
+      from: '2025-12-01',
+      to: '2025-12-14',
+    });
+  });
+
+  it('starts on the same weekday as the period', () => {
+    const period = { from: '2028-02-17', to: '2028-03-01' };
+    const lastYear = lastYearWindow(period);
+    expect(new Date(lastYear.from).getUTCDay()).toBe(new Date(period.from).getUTCDay());
+    expect(lengthInDays(lastYear)).toBe(PERIOD_DAYS);
+  });
+});
+
+describe('newestBlock', () => {
+  it('is the last block, the one just before the period', () => {
+    expect(newestBlock(reportWindows('2026-12-13').blocks)).toEqual({
+      from: '2026-11-16',
+      to: '2026-11-29',
+    });
+  });
+
+  it('refuses no blocks', () => {
+    expect(() => newestBlock([])).toThrow('No blocks.');
   });
 });
 

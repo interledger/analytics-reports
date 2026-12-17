@@ -26,35 +26,63 @@ const PERIOD_STATS: WebsiteStats = {
   totaltimeSeconds: 936_240,
 };
 
-// Answers the period with PERIOD_STATS and every block with WINDOW_STATS, and
-// records each request.
+const LAST_YEAR_START = Date.UTC(2025, 11, 1);
+const LAST_YEAR_STATS: WebsiteStats = {
+  pageviews: 15_000,
+  visitors: 6_000,
+  visits: 9_000,
+  bounces: 7_000,
+  totaltimeSeconds: 700_000,
+};
+
+// Answers the period with PERIOD_STATS, last year with LAST_YEAR_STATS and
+// every block with WINDOW_STATS, and records each request.
 function recordingFetcher(): WebsiteStatsFetcher & {
   requests: [string, TimeRange, UmamiFilters | undefined][];
 } {
   const requests: [string, TimeRange, UmamiFilters | undefined][] = [];
+  const answers = new Map([
+    [PERIOD_START, PERIOD_STATS],
+    [LAST_YEAR_START, LAST_YEAR_STATS],
+  ]);
   const fetcher: WebsiteStatsFetcher = (websiteId, range, filters) => {
     requests.push([websiteId, range, filters]);
-    return Promise.resolve(range.startAt === PERIOD_START ? PERIOD_STATS : WINDOW_STATS);
+    return Promise.resolve(answers.get(range.startAt) ?? WINDOW_STATS);
   };
   return Object.assign(fetcher, { requests });
 }
 
 describe('collectReportData', () => {
-  it('asks for the period and the 12 blocks before it, for the site', async () => {
+  it('asks for the period, the 12 blocks before it and the same two weeks last year, for the site', async () => {
     const fetcher = recordingFetcher();
 
     await collectReportData(SITE, '2026-12-13', fakeUmami({ stats: fetcher }), COLLECTED_AT);
 
     // The rates' page visitors are stats requests too, with a path filter.
     const withoutFilters = fetcher.requests.filter(([, , filters]) => filters === undefined);
-    expect(withoutFilters).toHaveLength(13);
-    expect(withoutFilters.map(([websiteId]) => websiteId)).toEqual(Array(13).fill(WEBSITE_ID));
+    expect(withoutFilters).toHaveLength(14);
+    expect(withoutFilters.map(([websiteId]) => websiteId)).toEqual(Array(14).fill(WEBSITE_ID));
     const ranges = withoutFilters.map(([, range]) => range);
     expect(ranges).toContainEqual({ startAt: PERIOD_START, endAt: Date.UTC(2026, 11, 14) - 1 });
     expect(ranges).toContainEqual({
       startAt: Date.UTC(2026, 5, 15),
       endAt: Date.UTC(2026, 5, 29) - 1,
     });
+    expect(ranges).toContainEqual({ startAt: LAST_YEAR_START, endAt: Date.UTC(2025, 11, 15) - 1 });
+  });
+
+  it('puts the previous two weeks and last year in the traffic section', async () => {
+    const data = await collectReportData(
+      SITE,
+      '2026-12-13',
+      fakeUmami({ stats: recordingFetcher() }),
+      COLLECTED_AT,
+    );
+
+    expect(data.previousPeriod).toEqual({ from: '2026-11-16', to: '2026-11-29' });
+    expect(data.lastYear).toEqual({ from: '2025-12-01', to: '2025-12-14' });
+    expect(data.traffic.previousPeriod).toMatchObject(WINDOW_STATS);
+    expect(data.traffic.lastYear).toMatchObject(LAST_YEAR_STATS);
   });
 
   it('describes the period and its baselines', async () => {

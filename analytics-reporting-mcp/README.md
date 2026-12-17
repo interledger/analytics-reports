@@ -15,9 +15,9 @@ An MCP server that pulls the figures of the biweekly report from the Umami API a
 | `renderReport` | Takes a `site`, `to` (required: copy `period.to` from `getReportData`) and the `sections` Claude wrote. Fetches the figures again, checks the sections against them, and returns the report as a tagged PDF: an embedded resource `report:///<site>/<to>.pdf` (`application/pdf`), plus a line with the file name and page count. See [Report PDF](#report-pdf). |
 | `getReportContext` | Takes a `site` (a folder of `context/`, for example `interledger-org`) and a reporting period (`from` and `to`, `YYYY-MM-DD`). Returns the context documents for that report, each with its whole text: the files for every site, the site's own files, and of the dated files (those with `sent_at`, such as newsletter issues) only the ones sent in the period or in the `context.lookbackDays` before it. An unknown site is an error that lists the known sites. |
 
-Every tool only reads. `getReportData` and `renderReport` each make up to 120 requests, at most 3 at a time:
+Every tool only reads. `getReportData` and `renderReport` each make up to 121 requests, at most 3 at a time:
 
-- 34 to `GET /websites/:websiteId/stats`: 13 for the site, one for each 2-week window, and 21 for the visitors to the grant, newsletter and contact pages, in the period and the 6 blocks of the 3-month baseline.
+- 35 to `GET /websites/:websiteId/stats`: 14 for the site, one for each 2-week window and one for the same two weeks last year, and 21 for the visitors to the grant, newsletter and contact pages, in the period and the 6 blocks of the 3-month baseline.
 - 44 to `GET /websites/:websiteId/metrics/expanded`: channels, referrers, UTM campaigns, page paths, countries and languages for the period and the 6 blocks, and entry and exit pages for the period.
 - 14 to `GET /websites/:websiteId/event-data/values`: clicks out by destination and by page section, for the period and the 6 blocks.
 - 28 to `GET /websites/:websiteId/events/stats`: the visitors who took each conversion step (two for the newsletter: English and Spanish), for the period and the 6 blocks.
@@ -28,7 +28,7 @@ Event requests skip the blocks that start before the site's `eventsTrackedSince`
 
 `getReportData` returns one key per report section, next to the windows of the report. Every figure has a fixed dotted path. These paths are the interface for the PDF template and for the figure references Claude writes in the report's sections (it never types a number), so renaming one is a breaking change. Units are in the key names.
 
-**Windows** (whole days, UTC): the period is the 14 days ending on `to`. Before it come 12 back-to-back 14-day blocks. The 3-month baseline is the latest 6 blocks (84 days), the 6-month baseline all 12 (168 days).
+**Windows** (whole days, UTC): the period is the 14 days ending on `to`. Before it come 12 back-to-back 14-day blocks. The 3-month baseline is the latest 6 blocks (84 days), the 6-month baseline all 12 (168 days). The previous two weeks are the newest block. The same two weeks last year are the period moved back 364 days (52 weeks), so weekdays line up.
 
 | Path | Meaning |
 | --- | --- |
@@ -36,15 +36,17 @@ Event requests skip the blocks that start before the site's `eventsTrackedSince`
 | `siteName` | The site's name for readers, such as `interledger.org`: its `displayName`, or the site key without one. The PDF and the Slack message use it |
 | `collectedAt` | When the figures were requested from Umami, ISO 8601 in UTC. Umami can still revise a past period slightly. `renderReport` fetches the same closed days again (same `site` and `to`) and checks the references against that fetch |
 | `period.from`, `period.to` | The 14 days of the report |
+| `previousPeriod.from`, `previousPeriod.to` | The 14 days before the period: the newest block |
+| `lastYear.from`, `lastYear.to` | The same 14 days last year: 364 days before the period |
 | `baselines.threeMonths`, `baselines.sixMonths` | `from`, `to` and `blockCount` of each baseline |
 | `notes` | How to read the figures (visitor estimates, monthly visitor ID) |
-| `traffic.<window>.visitors` / `.visits` / `.pageviews` / `.bounces` / `.totaltimeSeconds` | Counts. `<window>` is `period`, `threeMonths` or `sixMonths`. Baselines are the mean per block, rounded |
+| `traffic.<window>.visitors` / `.visits` / `.pageviews` / `.bounces` / `.totaltimeSeconds` | Counts. `<window>` is `period`, `threeMonths`, `sixMonths`, `previousPeriod` or `lastYear`. Baselines are the mean per block, rounded. `lastYear.visits` 0 means Umami has no data for last year (before tracking) |
 | `traffic.<window>.bounceRatePercent` | Bounces ÷ visits × 100, 1 decimal. `null` without visits |
 | `traffic.<window>.avgVisitDurationSeconds` | Time ÷ visits, whole seconds. `null` without visits |
-| `traffic.changes.<metric>.<baseline>.percentChange` | Change of the period against the baseline, in %, 1 decimal. `<metric>` is `visitors`, `visits`, `pageviews` or `avgVisitDurationSeconds`; `<baseline>` is `threeMonths` or `sixMonths` |
+| `traffic.changes.<metric>.<baseline>.percentChange` | Change of the period against the baseline, in %, 1 decimal. `<metric>` is `visitors`, `visits`, `pageviews` or `avgVisitDurationSeconds`; `<baseline>` is `threeMonths`, `sixMonths`, `previousPeriod` or `lastYear` |
 | `traffic.changes.bounceRatePercent.<baseline>.pointChange` | Change in percentage points, 1 decimal |
 | `traffic.changes.<metric>.<baseline>.lowVolume` | `true` when the period or the baseline is below the site's `lowVolumeThreshold` (for rates: its visits). The change is then `null`: report low volume, not a % |
-| `traffic.changes.<metric>.anomaly` | `up` or `down` when the change is at least the site's threshold against both baselines, in the same direction, and neither side is low volume; else `null`. The threshold is `anomalyThresholdPercent` (`anomalyThresholdPoints` for the bounce rate). The report explains only flagged metrics |
+| `traffic.changes.<metric>.anomaly` | `up` or `down` when the change is at least the site's threshold against both the 3- and 6-month baselines, in the same direction, and neither side is low volume; else `null`. The threshold is `anomalyThresholdPercent` (`anomalyThresholdPoints` for the bounce rate). The report explains only flagged metrics. Changes against `previousPeriod` and `lastYear` are shown, never flagged |
 | `traffic.blocks[]` | The raw Umami figures of each block, oldest first, so every baseline can be traced |
 | `sources.channels`, `sources.referrers`, `sources.campaigns` | Lists by visits: every channel with visits (Umami's grouping: `direct`, `organicSearch`, `referral`, `email`, `llm`, …), the top 5 referring websites (domains) and the top 5 UTM campaigns (`utm_campaign`, merged case-insensitively and labeled in lowercase). Each has a `total`, all visits in the period (`traffic.period.visits`), and `items[]`: shares are out of all visits, so referrers' and campaigns' add up to less than 100% |
 | `topPages` | List: the top 10 pages by views, as raw paths (`/grant/` and `/es/grant/` apart, pagination apart). `total` is all views in the period (`traffic.period.pageviews`), since Umami cuts the path list at 500 rows. Each item also has `entries` and `exits`: the visits that started and ended on the page, in the period only (no typical); 0 when the page is not in Umami's first 500 entry or exit pages |
