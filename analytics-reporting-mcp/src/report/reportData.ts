@@ -4,6 +4,7 @@
 import { z } from 'zod';
 import type { UmamiReader } from '../umami/reader.js';
 import { audienceSectionSchema, collectAudience } from './audience.js';
+import { clicksSectionSchema, collectClicks } from './clicks.js';
 import { buildSources, fetchSourcesRows, sourcesSectionSchema } from './sources.js';
 import { buildTopPages, fetchTopPagesRows, topPagesSectionSchema } from './topPages.js';
 import { buildTrafficSection, trafficSectionSchema, type TrafficThresholds } from './traffic.js';
@@ -57,6 +58,11 @@ export const reportDataSchema = z.object({
     'The top pages by views, as raw paths, with the visits that started and ended on each, ' +
       'against a typical two weeks over the last three months.',
   ),
+  clicks: clicksSectionSchema.describe(
+    'Clicks out to other sites and three conversion steps (grant pages to Submittable, newsletter ' +
+      'and contact submit clicks), against a typical two weeks over the last three months. ' +
+      'Blocks before the site tracked events give no baseline.',
+  ),
   audience: audienceSectionSchema.describe(
     'Top countries and browser languages by visits, against a typical two weeks over the last three months.',
   ),
@@ -68,6 +74,8 @@ export interface ReportSite extends TrafficThresholds {
   site: string;
   displayName?: string | undefined;
   websiteId: string;
+  /** The day the site's event schema shipped, YYYY-MM-DD: event lists have no baseline before it. */
+  eventsTrackedSince?: string | undefined;
 }
 
 // Fetches every window at once. One failed request fails the whole report:
@@ -84,11 +92,12 @@ export async function collectReportData(
   const statsOf = (window: DateWindow) =>
     umami.stats(reportSite.websiteId, windowTimeRange(window));
   const lists = listWindows(windows);
-  const [periodStats, blockStats, sourcesRows, topPagesRows, audience] = await Promise.all([
+  const [periodStats, blockStats, sourcesRows, topPagesRows, clicks, audience] = await Promise.all([
     statsOf(period),
     Promise.all(blocks.map(async (window) => ({ window, stats: await statsOf(window) }))),
     fetchSourcesRows(umami, reportSite.websiteId, lists),
     fetchTopPagesRows(umami, reportSite.websiteId, lists),
+    collectClicks(umami, reportSite.websiteId, lists, reportSite),
     collectAudience(umami, reportSite.websiteId, lists, reportSite),
   ]);
   const baselines = baselineBlocks(blocks);
@@ -106,6 +115,7 @@ export async function collectReportData(
     traffic: buildTrafficSection(periodStats, blockStats, reportSite),
     sources: buildSources(sourcesRows, periodStats.visits, reportSite),
     topPages: buildTopPages(topPagesRows, periodStats.pageviews, reportSite),
+    clicks,
     audience,
   };
 }

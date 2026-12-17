@@ -101,6 +101,9 @@ const siteSchema = z
     lowVolumeThreshold: z.number().int().min(0).default(DEFAULT_LOW_VOLUME_THRESHOLD),
     anomalyThresholdPercent: z.number().positive().default(DEFAULT_ANOMALY_THRESHOLD_PERCENT),
     anomalyThresholdPoints: z.number().positive().default(DEFAULT_ANOMALY_THRESHOLD_POINTS),
+    // The day the site's current event schema shipped, YYYY-MM-DD. Blocks that
+    // start before it give event lists and rates no baseline.
+    eventsTrackedSince: z.iso.date().optional(),
   })
   .strict();
 

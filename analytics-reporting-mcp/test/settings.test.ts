@@ -73,6 +73,7 @@ sites:
     lowVolumeThreshold: 50
     anomalyThresholdPercent: 12.5
     anomalyThresholdPoints: 3
+    eventsTrackedSince: 2026-09-02
   other-org:
     websiteId: 0b6f1c2d-3e4f-4a5b-9c6d-7e8f9a0b1c2d
 umami:
@@ -100,6 +101,7 @@ umami:
         lowVolumeThreshold: 50,
         anomalyThresholdPercent: 12.5,
         anomalyThresholdPoints: 3,
+        eventsTrackedSince: '2026-09-02',
       },
       'other-org': {
         websiteId: '0b6f1c2d-3e4f-4a5b-9c6d-7e8f9a0b1c2d',
@@ -153,6 +155,19 @@ umami:
     const config = CONFIG.replace('    websiteId:', '    lowVolumeThreshold: -1\n    websiteId:');
     expect(() => loadSettings(environment(config, SECRETS))).toThrow(/lowVolumeThreshold/);
   });
+
+  it.each(['2026-9-2', '2026-02-30', 'September 2, 2026'])(
+    'rejects eventsTrackedSince %s: it must be a date, YYYY-MM-DD',
+    (value) => {
+      const config = CONFIG.replace(
+        '    websiteId:',
+        `    eventsTrackedSince: ${value}\n    websiteId:`,
+      );
+      expect(() => loadSettings(environment(config, SECRETS))).toThrow(
+        /→ at sites\["example-org"\]\.eventsTrackedSince$/,
+      );
+    },
+  );
 
   it.each([
     ['anomalyThresholdPercent', 0],

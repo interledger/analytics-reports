@@ -75,6 +75,7 @@ const FORMATTERS: Record<string, Formatter> = {
   entries: count,
   exits: count,
   clicks: count,
+  clickers: count,
   sharePercent: percentage,
   ratePercent: percentage,
   typicalRatePercent: percentage,
