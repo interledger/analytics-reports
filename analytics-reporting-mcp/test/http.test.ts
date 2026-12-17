@@ -4,6 +4,7 @@ import { createServerFactory } from '../src/server.js';
 import type { ServerSettings } from '../src/settings.js';
 import { startHttpServer, type RunningHttpServer } from '../src/transports/http.js';
 import {
+  ANSWER_INSTRUCTIONS,
   contextSource,
   fakeRenderer,
   REPORT_INSTRUCTIONS,
@@ -28,6 +29,7 @@ async function start(settings: Partial<ServerSettings> = {}): Promise<RunningHtt
     context: contextSource(),
     reportData: reportDataSource(),
     reportInstructions: REPORT_INSTRUCTIONS,
+    answerInstructions: ANSWER_INSTRUCTIONS,
     renderer: fakeRenderer(),
     logger: silentLogger,
   });

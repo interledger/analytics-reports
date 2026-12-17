@@ -5,6 +5,7 @@ import type { ReportDataSource } from '../src/tools/getReportData.js';
 import type { UmamiConnectionStatus } from '../src/umami/connection.js';
 import { UmamiRequestError, type WebsiteStatsFetcher } from '../src/umami/stats.js';
 import {
+  ANSWER_INSTRUCTIONS,
   connectClient,
   contextSource,
   fakeRenderer,
@@ -40,6 +41,7 @@ async function connectedClient(
     context: contextSource(),
     reportData,
     reportInstructions: REPORT_INSTRUCTIONS,
+    answerInstructions: ANSWER_INSTRUCTIONS,
     renderer: fakeRenderer(),
     logger: createLogger({ level: 'DEBUG', json: true }, destination),
   });
@@ -61,6 +63,7 @@ describe('MCP server', () => {
     const client = await connectedClient();
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name).sort()).toEqual([
+      'getAnswerInstructions',
       'getReportContext',
       'getReportData',
       'getReportInstructions',
@@ -269,6 +272,13 @@ describe('MCP server', () => {
     const result = await client.callTool({ name: 'getReportInstructions', arguments: {} });
     expect(result.isError).toBeFalsy();
     expect(result.content).toEqual([{ type: 'text', text: REPORT_INSTRUCTIONS }]);
+  });
+
+  it('answers getAnswerInstructions with the answer prompt', async () => {
+    const client = await connectedClient();
+    const result = await client.callTool({ name: 'getAnswerInstructions', arguments: {} });
+    expect(result.isError).toBeFalsy();
+    expect(result.content).toEqual([{ type: 'text', text: ANSWER_INSTRUCTIONS }]);
   });
 
   it('answers getVersion with the server version', async () => {
