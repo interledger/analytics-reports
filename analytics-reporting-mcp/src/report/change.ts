@@ -3,7 +3,7 @@
 
 import { z } from 'zod';
 
-const PERCENT = 100;
+export const PERCENT = 100;
 const TENTHS = 10;
 
 export const percentChangeSchema = z.object({

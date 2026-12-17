@@ -20,6 +20,7 @@ import type { WebsiteStats } from '../umami/stats.js';
 import { flagAnomaly, type Anomaly } from './anomalies.js';
 import {
   countChange,
+  PERCENT,
   percentChangeSchema,
   pointChange,
   pointChangeSchema,
@@ -29,8 +30,6 @@ import {
   type PointChange,
 } from './change.js';
 import { baselineBlocks, type DateWindow } from './windows.js';
-
-const PERCENT = 100;
 
 const figuresSchema = z.object({
   visitors: z.number().describe('Unique visitors, an estimate. Baselines: mean per block.'),
