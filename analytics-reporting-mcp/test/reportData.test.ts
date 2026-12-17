@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { collectReportData } from '../src/report/reportData.js';
 import type { TimeRange } from '../src/report/windows.js';
+import type { UmamiFilters } from '../src/umami/filters.js';
 import {
   UmamiRequestError,
   type WebsiteStats,
@@ -27,10 +28,12 @@ const PERIOD_STATS: WebsiteStats = {
 
 // Answers the period with PERIOD_STATS and every block with WINDOW_STATS, and
 // records each request.
-function recordingFetcher(): WebsiteStatsFetcher & { requests: [string, TimeRange][] } {
-  const requests: [string, TimeRange][] = [];
-  const fetcher: WebsiteStatsFetcher = (websiteId, range) => {
-    requests.push([websiteId, range]);
+function recordingFetcher(): WebsiteStatsFetcher & {
+  requests: [string, TimeRange, UmamiFilters | undefined][];
+} {
+  const requests: [string, TimeRange, UmamiFilters | undefined][] = [];
+  const fetcher: WebsiteStatsFetcher = (websiteId, range, filters) => {
+    requests.push([websiteId, range, filters]);
     return Promise.resolve(range.startAt === PERIOD_START ? PERIOD_STATS : WINDOW_STATS);
   };
   return Object.assign(fetcher, { requests });
@@ -234,6 +237,40 @@ describe('collectReportData', () => {
     expect(data.sources.referrers.total).toBe(data.traffic.period.visits);
     expect(data.sources.channels.total).toBe(PERIOD_STATS.visits);
     expect(data.sources.referrers.items[0]?.sharePercent).toBe(10);
+  });
+
+  it('collects the top pages section, sharing views out of all views in the period', async () => {
+    const fetcher = recordingFetcher();
+    const umami = fakeUmami({
+      stats: fetcher,
+      metricRows: (_websiteId, _range, query) =>
+        Promise.resolve({
+          rows: ['path', 'entry'].includes(query.type)
+            ? [
+                {
+                  label: '/grant/',
+                  pageviews: 4_191,
+                  visitors: 300,
+                  visits: 800,
+                  bounces: 0,
+                  totaltimeSeconds: 0,
+                },
+              ]
+            : [],
+          capped: false,
+        }),
+    });
+
+    const data = await collectReportData(SITE, '2026-12-13', umami, COLLECTED_AT);
+
+    const periodWithoutFilters = fetcher.requests.filter(
+      ([, range, filters]) => range.startAt === PERIOD_START && filters === undefined,
+    );
+    expect(periodWithoutFilters).toHaveLength(1);
+    expect(data.topPages.total).toBe(data.traffic.period.pageviews);
+    expect(data.topPages.items).toEqual([
+      expect.objectContaining({ label: '/grant/', value: 4_191, sharePercent: 20, entries: 800 }),
+    ]);
   });
 
   it('fails the whole report when one list request fails', async () => {

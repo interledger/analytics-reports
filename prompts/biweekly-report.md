@@ -64,10 +64,11 @@ When you write about them:
 
 ## How to read the lists
 
-`sources` and `audience` hold lists, all by visits: every channel with
-visits, the top referring websites and UTM campaigns, then the top
-countries and browser languages. The template prints each list as a
-table, so don't repeat them.
+`sources`, `topPages` and `audience` hold lists. `sources` and `audience`
+count visits: every channel with visits, the top referring websites and
+UTM campaigns, then the top countries and browser languages. `topPages`
+counts views. The template prints each list as a table, so don't repeat
+them.
 
 - Cite a list item only if it matters for the summary. Name it by its
   `name` placeholder, such as `{{audience.countries.items.0.name}}`, and
@@ -88,6 +89,12 @@ table, so don't repeat them.
   channel, never among the referrers.
 - A browser language is the browser's setting, not the language of the
   page the visitor read.
+- A top page is a raw path as Umami records it, such as `/es/grant/`: its
+  `name` is the path. English and Spanish pages, and pages of a paginated
+  list, are separate items: never add them up. Cite a page as
+  `{{topPages.items.0.name}}`.
+- A page's `entries` and `exits` are the visits that started and ended on
+  it in the period. They have no typical: give no change for them.
 
 ## Explaining a change
 

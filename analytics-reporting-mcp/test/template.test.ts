@@ -41,12 +41,17 @@ let lowVolume: ReportData;
 // Every list filled, in every window.
 let withLists: ReportData;
 
+const LONG_PATH = '/es/blog/2026-11-30-a-very-long-blog-post-title-that-has-to-wrap-in-the-table/';
+
 const LIST_ROWS: Record<string, MetricRow[]> = {
   channel: [visitsRow('direct', 900), visitsRow('organicSearch', 600)],
   referrer: [visitsRow('github.com', 200)],
   utmCampaign: [visitsRow('december-newsletter', 150)],
   country: [visitsRow('DE', 500), visitsRow('US', 300)],
   language: [visitsRow('en', 700), visitsRow('es', 100)],
+  path: [visitsRow('/grant/', 800), visitsRow(LONG_PATH, 300)],
+  entry: [visitsRow('/grant/', 400)],
+  exit: [visitsRow('/grant/', 250)],
 };
 
 function visitsRow(label: string, visits: number): MetricRow {
@@ -150,6 +155,7 @@ describe('reportPage', () => {
       '2 Visitors over six months',
       '2 Comparison with a typical two weeks',
       '2 Where visitors came from',
+      '2 Top pages',
       '2 Audience',
       '2 About the figures',
       '2 How to read this report',
@@ -312,6 +318,29 @@ describe('reportPage', () => {
     const section = textOf(elementWithClass(pageFor(), 'traffic-sources'));
 
     expect(section.match(/No data for this period/g)).toHaveLength(3);
+  });
+
+  it('shows the top pages as a table of paths, with views, entries and exits', () => {
+    const section = elementWithClass(pageFor({ data: withLists }), 'top-pages');
+
+    expect(section).toContain(
+      '<caption>Top pages by views, against a typical two weeks over the last three months</caption>',
+    );
+    expect(section).toContain(
+      '<thead><tr><th scope="col">Page</th><th scope="col">Views</th><th scope="col">Share</th>' +
+        '<th scope="col">vs typical</th><th scope="col">Entries</th><th scope="col">Exits</th></tr></thead>',
+    );
+    expect(section).toContain('<th scope="row">/grant/</th>');
+    expect(section).toContain('<td>400</td><td>250</td></tr>');
+    expect(section).toContain(`<th scope="row">${LONG_PATH}</th>`);
+    expect(section).not.toContain('<a');
+  });
+
+  it('says there is no data when no page was viewed', () => {
+    const section = elementWithClass(pageFor(), 'top-pages');
+
+    expect(textOf(section)).toContain('No data for this period');
+    expect(section).not.toContain('<table');
   });
 
   it('shows the audience as two tables, countries and browser languages', () => {

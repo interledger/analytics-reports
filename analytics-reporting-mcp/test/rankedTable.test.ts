@@ -36,6 +36,21 @@ function cellOf(overrides: Partial<RankedItem>): string {
 }
 
 describe('rankedTable', () => {
+  it('adds a column per extra figure, after the change, formatted from its path', () => {
+    const page = { ...item({ label: '/grant/', name: '/grant/' }), entries: 1_200 };
+    const table = rankedTable(
+      { total: 1_000, items: [page] },
+      {
+        ...OPTIONS,
+        pathPrefix: 'topPages',
+        extraColumns: [{ heading: 'Entries', key: 'entries' }],
+      },
+    ).toString();
+
+    expect(table).toContain('<th scope="col">vs typical</th><th scope="col">Entries</th></tr>');
+    expect(table).toContain('<td>0.0%</td><td>1,200</td></tr>');
+  });
+
   it('captions the table with its measure and comparison', () => {
     expect(tableOf([item({})])).toContain(`<caption>${OPTIONS.caption}</caption>`);
   });

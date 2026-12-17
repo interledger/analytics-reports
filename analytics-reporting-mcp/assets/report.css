@@ -263,8 +263,8 @@ section {
 }
 
 /* Ranked lists: comparison table styles, one table after another. Long
-   labels (page paths) wrap rather than widen the table. A list section may
-   break between its tables, never inside one. */
+   labels (page paths) wrap rather than widen the table; headings don't.
+   A list section may break between its tables, never inside one. */
 
 section.lists {
   break-inside: auto;
@@ -282,6 +282,10 @@ section.lists {
 
 .ranked-list th[scope='row'] {
   overflow-wrap: anywhere;
+}
+
+.ranked-list thead th {
+  white-space: nowrap;
 }
 
 .list-empty {

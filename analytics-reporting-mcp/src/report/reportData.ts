@@ -5,6 +5,7 @@ import { z } from 'zod';
 import type { UmamiReader } from '../umami/reader.js';
 import { audienceSectionSchema, collectAudience } from './audience.js';
 import { buildSources, fetchSourcesRows, sourcesSectionSchema } from './sources.js';
+import { buildTopPages, fetchTopPagesRows, topPagesSectionSchema } from './topPages.js';
 import { buildTrafficSection, trafficSectionSchema, type TrafficThresholds } from './traffic.js';
 import {
   baselineBlocks,
@@ -52,6 +53,10 @@ export const reportDataSchema = z.object({
     'Where visitors came from, by visits: channels, top referring websites and top UTM campaigns, ' +
       'against a typical two weeks over the last three months.',
   ),
+  topPages: topPagesSectionSchema.describe(
+    'The top pages by views, as raw paths, with the visits that started and ended on each, ' +
+      'against a typical two weeks over the last three months.',
+  ),
   audience: audienceSectionSchema.describe(
     'Top countries and browser languages by visits, against a typical two weeks over the last three months.',
   ),
@@ -79,10 +84,11 @@ export async function collectReportData(
   const statsOf = (window: DateWindow) =>
     umami.stats(reportSite.websiteId, windowTimeRange(window));
   const lists = listWindows(windows);
-  const [periodStats, blockStats, sourcesRows, audience] = await Promise.all([
+  const [periodStats, blockStats, sourcesRows, topPagesRows, audience] = await Promise.all([
     statsOf(period),
     Promise.all(blocks.map(async (window) => ({ window, stats: await statsOf(window) }))),
     fetchSourcesRows(umami, reportSite.websiteId, lists),
+    fetchTopPagesRows(umami, reportSite.websiteId, lists),
     collectAudience(umami, reportSite.websiteId, lists, reportSite),
   ]);
   const baselines = baselineBlocks(blocks);
@@ -99,6 +105,7 @@ export async function collectReportData(
     notes: [...REPORT_NOTES],
     traffic: buildTrafficSection(periodStats, blockStats, reportSite),
     sources: buildSources(sourcesRows, periodStats.visits, reportSite),
+    topPages: buildTopPages(topPagesRows, periodStats.pageviews, reportSite),
     audience,
   };
 }
