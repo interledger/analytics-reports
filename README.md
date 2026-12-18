@@ -21,38 +21,53 @@ This project automates that work. It pulls data from Umami, uses AI to analyze i
 - **`analytics-reporting-mcp`:** this repo's MCP server. It serves the instructions for writing the report and for answering questions, the report's figures, the [context files](#context-files), and renders the **PDF** report from a predefined template. See [its README](analytics-reporting-mcp/README.md#tools) for the tools.
 - **Umami MCP:** Umami's official MCP server. It gives direct, read-only access to the Umami data, for questions the report's figures don't cover.
 
+#### The big picture
+
 ```mermaid
 flowchart LR
     people(["Comms and Frontend teams"])
+    slack["Slack<br/>#no-more-manualytics"]
+    fab["F.A.B<br/>AI assistant"]
+    umami[("Umami<br/>website analytics")]
 
-    subgraph slack["Slack"]
-        channel["#no-more-manualytics"]
-    end
-
-    subgraph fab["F.A.B: Hermes Agent"]
-        cron["Hermes cron"]
-        profile["analyticsbot profile<br/>MCP tools only"]
-    end
-
-    llm["LLM"]
-    umamiMcp["Umami MCP<br/>Umami's official server"]
-    reportMcp["analytics-reporting-mcp<br/>instructions, figures, context, PDF"]
-    umami[("Umami<br/>interledger.org analytics")]
-
-    people -- "ask questions, schedule reports" --> channel
-    channel -- "mentions" --> profile
-    cron -- "generate the report" --> profile
-    profile <-->|"write the report sections"| llm
-    profile -- "other figures" --> umamiMcp
-    profile -- "instructions, figures, context, PDF" --> reportMcp
-    umamiMcp --> umami
-    reportMcp -- "Umami API" --> umami
-    profile -- "answers, reports" --> channel
+    people <--> slack
+    slack <--> fab
+    fab -- "reads only" --> umami
 ```
 
-- **Scheduled reports:** a Hermes cron job tells F.A.B to write a report. See [How it works](#how-it-works).
-- **Questions:** anyone in `#no-more-manualytics` can ask F.A.B about the analytics. It calls `getAnswerInstructions` first and follows it: it reads the context from `analytics-reporting-mcp`, then takes the figures from `getReportData` or the Umami MCP.
-- **Scope:** the `analyticsbot` profile has no file, web search, browser or terminal tools. It can only use its two MCP servers. It only reads analytics, and cannot change Umami.
+**Scope:** F.A.B only reads analytics and cannot change Umami. The `analyticsbot` profile has no file, web search, browser or terminal tools: it can only use its two MCP servers.
+
+#### Scheduled reports
+
+```mermaid
+flowchart LR
+    schedule(["On a schedule"])
+    collect["F.A.B gets figures<br/>and site news"]
+    write["AI writes<br/>the findings"]
+    check["Numbers checked,<br/>PDF made"]
+    post(["Posted in Slack"])
+
+    schedule --> collect --> write --> check --> post
+```
+
+A Hermes cron job tells F.A.B to write a report. See [How it works](#how-it-works).
+
+#### Questions
+
+```mermaid
+flowchart LR
+    ask(["Question in Slack"])
+    fab["F.A.B"]
+    report["Report figures<br/>and context"]
+    direct["Umami, directly"]
+    answer(["Answer in Slack"])
+
+    ask --> fab
+    fab --> report --> answer
+    fab -. "if the report<br/>doesn't cover it" .-> direct --> answer
+```
+
+Anyone in `#no-more-manualytics` can ask F.A.B about the analytics. It calls `getAnswerInstructions` first and follows it: it reads the context from `analytics-reporting-mcp`, then takes the figures from `getReportData` or the Umami MCP.
 
 The profile, its instructions and its `analytics-reporting` skill live in [interledger/frontend-assistants](https://github.com/interledger/frontend-assistants). F.A.B, Umami and `analytics-reporting-mcp` run in the frontend team's environment, deployed from [interledger/frontend-deploy](https://github.com/interledger/frontend-deploy).
 
