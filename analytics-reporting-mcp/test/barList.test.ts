@@ -59,6 +59,28 @@ describe('barGeometry', () => {
     ]);
   });
 
+  it('gives no tick to an item whose change the list does not show, nor scales by it', () => {
+    const geometry = barGeometry([
+      item({
+        value: 300,
+        typical: 900,
+        change: { ...STEADY, percentChange: null, lowVolume: true },
+      }),
+      item({
+        value: 150,
+        typical: 0,
+        change: { percentChange: null, lowVolume: true, noRecentHistory: true },
+      }),
+      item({ value: 600, typical: 500 }),
+    ]);
+
+    expect(geometry).toEqual([
+      { barPercent: 50, typicalPercent: null },
+      { barPercent: 25, typicalPercent: null },
+      { barPercent: 100, typicalPercent: 83.3 },
+    ]);
+  });
+
   it('gives every bar width 0 when the list is all zeros', () => {
     const geometry = barGeometry([item({ value: 0, typical: 0 }), item({ value: 0, typical: 0 })]);
 
@@ -170,11 +192,26 @@ describe('barList', () => {
 });
 
 describe('typicalKey', () => {
-  it('explains the tick, with the mark hidden from screen readers', () => {
-    expect(typicalKey().toString()).toBe(
+  const NO_TYPICAL = { typical: null, change: { ...STEADY, percentChange: null } };
+
+  it('explains the tick, with the mark hidden from screen readers, when an item has one', () => {
+    const lists = [list([]), list([item(NO_TYPICAL), item({ typical: 400 })])];
+
+    expect(typicalKey(lists).toString()).toBe(
       '<p class="bar-key"><span class="typical-mark" aria-hidden="true"></span>' +
         'Typical two weeks over the last three months</p>',
     );
+  });
+
+  it('prints nothing when no item in the lists has a tick', () => {
+    const lowVolume = { change: { ...STEADY, percentChange: null, lowVolume: true } };
+    const noneBefore = {
+      typical: 0,
+      change: { percentChange: null, lowVolume: true, noRecentHistory: true },
+    };
+    const lists = [list([]), list([item(NO_TYPICAL), item(lowVolume), item(noneBefore)])];
+
+    expect(typicalKey(lists).toString()).toBe('');
   });
 });
 

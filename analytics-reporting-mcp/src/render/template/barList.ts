@@ -46,21 +46,38 @@ ${headerRow(options)}
 </table>`;
 }
 
-/** The key to the typical tick, once per section, after its last list. */
-export function typicalKey(): SafeHtml {
+/**
+ * The key to the typical tick, once per section, after its last list. Only
+ * when an item in the section's lists has a tick: no ticks, no key.
+ */
+export function typicalKey(lists: readonly Pick<RankedList, 'items'>[]): SafeHtml {
+  const hasTick = lists.some((list) => list.items.some((item) => tickOf(item) !== null));
+  if (!hasTick) return html``;
   return html`<p class="bar-key"><span class="typical-mark" aria-hidden="true"></span>Typical two weeks over the last three months</p>`;
 }
 
 // One scale for the whole list, so the bars and ticks compare: the largest
-// value or typical. Every width is 0 when the scale is.
+// value or tick. Every width is 0 when the scale is.
 export function barGeometry(items: readonly RankedItem[]): BarGeometry[] {
-  const scale = Math.max(0, ...items.flatMap((item) => [item.value, item.typical ?? 0]));
+  const scale = Math.max(0, ...items.flatMap((item) => [item.value, tickOf(item) ?? 0]));
   const percentOf = (value: number): number =>
     scale === 0 ? 0 : roundToTenth((value / scale) * PERCENT);
-  return items.map((item) => ({
-    barPercent: percentOf(item.value),
-    typicalPercent: item.typical === null ? null : percentOf(item.typical),
-  }));
+  return items.map((item) => {
+    const tick = tickOf(item);
+    return {
+      barPercent: percentOf(item.value),
+      typicalPercent: tick === null ? null : percentOf(tick),
+    };
+  });
+}
+
+// The typical an item's tick marks, or null for no tick. Only when the
+// change column shows a change: a tick beside "Low volume" would show the
+// change the list holds back, and one beside "None before" marks 0.
+function tickOf(item: RankedItem): number | null {
+  const { change } = item;
+  const showsChange = !change.noRecentHistory && !change.lowVolume && change.percentChange !== null;
+  return showsChange ? item.typical : null;
 }
 
 // The first that applies: no baseline, none before (0 in every block), low volume,

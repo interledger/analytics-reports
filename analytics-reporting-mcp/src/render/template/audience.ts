@@ -20,6 +20,6 @@ ${barList(languages, {
   valueHeading: 'Visits',
   pathPrefix: 'audience.languages',
 })}
-${typicalKey()}
+${typicalKey([countries, languages])}
 </section>`;
 }

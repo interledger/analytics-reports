@@ -15,6 +15,6 @@ ${barList(data.topPages, {
   pathPrefix: 'topPages',
   stacked: true,
 })}
-${typicalKey()}
+${typicalKey([data.topPages])}
 </section>`;
 }

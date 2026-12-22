@@ -422,6 +422,14 @@ describe('reportPage', () => {
     expect(section.match(/class="bar-key"/g)).toHaveLength(1);
   });
 
+  it('prints no tick key in a section whose lists have no ticks', () => {
+    const page = pageFor();
+
+    for (const section of ['top-pages', 'traffic-sources', 'audience', 'clicks']) {
+      expect(elementWithClass(page, section)).not.toContain('bar-key');
+    }
+  });
+
   it('says there is no data for each empty source list', () => {
     const section = textOf(elementWithClass(pageFor(), 'traffic-sources'));
 

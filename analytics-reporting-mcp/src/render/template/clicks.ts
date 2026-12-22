@@ -34,7 +34,7 @@ ${barList(bySection, {
   valueHeading: 'Clicks',
   pathPrefix: 'clicks.bySection',
 })}
-${typicalKey()}
+${typicalKey([destinations, bySection])}
 ${ratesTable(rates)}
 <p class="clicks-note">Submit clicks are not completed signups: the site doesn't yet record a successful newsletter signup or contact message.</p>
 </section>`;

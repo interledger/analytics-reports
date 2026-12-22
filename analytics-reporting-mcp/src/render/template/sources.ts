@@ -27,6 +27,6 @@ ${barList(campaigns, {
   valueHeading: 'Visits',
   pathPrefix: 'sources.campaigns',
 })}
-${typicalKey()}
+${typicalKey([channels, referrers, campaigns])}
 </section>`;
 }
