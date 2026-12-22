@@ -8,7 +8,7 @@ import type { ReportData } from '../../report/reportData.js';
 import { formatFigure } from '../format.js';
 import { withArrow } from './arrow.js';
 import { html, type SafeHtml } from './html.js';
-import { LIST_COMPARISON, rankedTable } from './rankedTable.js';
+import { barList, LIST_COMPARISON, typicalKey } from './barList.js';
 
 type RateStep = keyof ClicksSection['rates'];
 
@@ -22,18 +22,19 @@ export function clicks(data: ReportData): SafeHtml {
   const { destinations, bySection, rates } = data.clicks;
   return html`<section class="clicks lists">
 <h2>Clicks out and conversions</h2>
-${rankedTable(destinations, {
+${barList(destinations, {
   caption: `Top destinations of clicks out to other sites, ${LIST_COMPARISON}`,
   itemHeading: 'Destination',
   valueHeading: 'Clicks',
   pathPrefix: 'clicks.destinations',
 })}
-${rankedTable(bySection, {
+${barList(bySection, {
   caption: `Clicks out to other sites by page section, ${LIST_COMPARISON}`,
   itemHeading: 'Section',
   valueHeading: 'Clicks',
   pathPrefix: 'clicks.bySection',
 })}
+${typicalKey()}
 ${ratesTable(rates)}
 <p class="clicks-note">Submit clicks are not completed signups: the site doesn't yet record a successful newsletter signup or contact message.</p>
 </section>`;

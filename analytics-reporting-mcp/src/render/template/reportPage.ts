@@ -203,6 +203,7 @@ function howToRead(thresholds: TrafficThresholds): SafeHtml {
 <p>Each tile also shows the change against the previous two weeks and the same two weeks last year, for context. They are never flagged.</p>
 <p>A change is low volume, and never flagged, when either side has fewer than ${lowVolume} of the metric (fewer than ${lowVolume} visits, for bounce rate and visit duration). With so few, a change is noise, so the report gives none.</p>
 <p>Lists compare each item with a typical two weeks over the last three months. An item with none in that time (no visits, views or clicks) is marked 'none in prior 3 months': it may be new, or an older item that came back.</p>
+<p>In bar lists, the thin vertical line marks a typical two weeks over the last three months.</p>
 <p>Rates are the share of a page's visitors who took a step, such as clicking a form's submit button. They change in percentage points (pts), and are low volume when the page had fewer than ${lowVolume} visitors.</p>
 </section>`;
 }

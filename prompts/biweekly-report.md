@@ -77,7 +77,7 @@ When you write about them:
 websites and UTM campaigns, then the top countries and browser languages.
 `topPages` counts views. `clicks.destinations` and `clicks.bySection`
 count clicks out to other sites. The template prints each list as a
-table, so don't repeat them.
+bar chart with its figures, so don't repeat them.
 
 - Cite a list item only if it matters for the summary. Name it by its
   `name` placeholder, such as `{{audience.countries.items.0.name}}`, and

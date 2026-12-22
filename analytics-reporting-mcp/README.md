@@ -92,10 +92,10 @@ The page is HTML built by typed functions ([`src/render/template/`](src/render/t
 - a tile per metric: the change against the 3- and 6-month typical two weeks, each with ▲/▼ **and** its sign, and a *Low volume* or *Unusual change* badge. A smaller line under them gives the change against the previous two weeks and the same two weeks last year, for context, never flagged (*no data* for last year when Umami has none)
 - the unusual changes, each with a *Based on* line naming its `contextPaths`
 - a chart of visitors per two weeks
-- the top pages (with entries and exits), sources, audience and clicks out tables, in that order. Each list shows its share and change, or *No baseline*, *None in prior 3 months* or *Low volume* instead of a change. An empty list says *No data for this period.*
+- the top pages, sources, audience and clicks out lists, in that order, as bar lists: a bar per item, with a thin tick for its typical two weeks over the last three months and a key under each section. Each item shows its value, share and change, or *No baseline*, *None in prior 3 months* or *Low volume* instead of a change. A top page's path sits on its own line above its bar, with its entries as *started here* (exits stay in the data only). Bars are hidden from screen readers; the table under them carries every figure. An empty list says *No data for this period.*
 - in the clicks out section, a table of conversion rates (clicked ÷ page visitors, with the change in points) and a note that submit clicks are not signups
 - the traffic note
-- a fixed *How to read this report* text: the flagging rule with the site's thresholds, the low-volume rule, and how to read lists and rates
+- a fixed *How to read this report* text: the flagging rule with the site's thresholds, the low-volume rule, and how to read lists, their typical tick and rates
 - a footer with the notes on the figures, when they were collected, and the server's name and version
 
 Headless Chromium prints the page to A4 ([`src/render/pdf.ts`](src/render/pdf.ts)). The PDF is tagged, with an outline from the headings and the page's reading order; the chart is an image with a description that gives every value. Each render starts its own browser and closes it afterwards, whatever happens. The page runs no JavaScript and every network request is blocked: the stylesheet, the Poppins fonts and the logo in [`assets/`](assets/) are inlined, and the server reads them once, when it starts. A render that takes longer than `renderer.timeoutMs` fails.
@@ -239,8 +239,8 @@ src/
   report/                 # The report data: windows, one module per section, shared list,
                           #   change, rate and anomaly arithmetic, the whole output
   render/                 # Sections schema, figure check, value formats, PDF printing
-  render/template/        # The HTML page, one module per section table, charts, the escaping
-                          #   html tag, the asset loader
+  render/template/        # The HTML page, one module per section, bar lists, charts, the
+                          #   escaping html tag, the asset loader
   umami/client.ts         # Requests to the Umami API, and errors that never show the API key
   umami/connection.ts     # The Umami connection check
   umami/read.ts           # One report request: retry, answer check, safe error

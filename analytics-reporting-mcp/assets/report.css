@@ -256,13 +256,15 @@ section {
 
 /* Tables */
 
-.comparison {
+.comparison,
+.bar-list {
   width: 100%;
   border-collapse: collapse;
   font-size: 9pt;
 }
 
-.comparison caption {
+.comparison caption,
+.bar-list caption {
   margin-bottom: 4pt;
   color: var(--muted);
   text-align: left;
@@ -285,30 +287,22 @@ section {
   border-bottom: 1.5pt solid var(--heading);
 }
 
-/* Ranked lists: the table styles above, one table after another. Long
-   labels (page paths) wrap rather than widen the table; headings don't.
-   A list section may break between its tables, never inside one. */
+/* A list section may break between its lists, never inside one. */
 
 section.lists {
   break-inside: auto;
 }
 
+.bar-list,
 .ranked-list {
   break-inside: avoid;
 }
 
-.ranked-list + .ranked-list,
-.ranked-list + .list-empty,
-.list-empty + .ranked-list {
+.bar-list + .bar-list,
+.bar-list + .list-empty,
+.list-empty + .bar-list,
+.bar-key + .ranked-list {
   margin-top: 10pt;
-}
-
-.ranked-list th[scope='row'] {
-  overflow-wrap: anywhere;
-}
-
-.ranked-list thead th {
-  white-space: nowrap;
 }
 
 .list-empty {
@@ -316,11 +310,114 @@ section.lists {
   font-size: 9pt;
 }
 
-/* The rate header is long: let headings wrap so step names stay on one line. */
-.rates thead th {
-  white-space: normal;
+/* Bar lists: name, bar, then the figures. Long names (page paths) wrap;
+   a figure never splits from its arrow or sign. The column headings are
+   for screen readers only: in the layout, but with no size or color, the
+   way .visually-hidden hides text in a PDF. */
+
+.bar-list th,
+.bar-list td {
+  padding: 3pt 6pt;
+  border-bottom: 0.75pt solid var(--rule);
+  text-align: right;
+  vertical-align: middle;
+  white-space: nowrap;
 }
 
+.bar-list th[scope='row'] {
+  font-weight: 400;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.bar-list thead th {
+  padding: 0;
+  border: 0;
+  font-size: 1px;
+  line-height: 1px;
+  color: transparent;
+}
+
+/* No side padding, so 100% is the bar's full length and the tick's end.
+   The value cell after it keeps a tick at 100% clear of the figure. */
+.bar-list .bar-cell {
+  position: relative;
+  width: 45%;
+  padding-right: 0;
+  padding-left: 0;
+}
+
+.bar-list .bar-cell + td {
+  padding-left: 12pt;
+}
+
+.bar {
+  display: block;
+  height: 8pt;
+  background: var(--bar);
+  border-radius: 0 2pt 2pt 0;
+}
+
+/* Taller than the bar, so it shows on the bar and past its end. */
+.typical-mark {
+  position: absolute;
+  top: 50%;
+  width: 1pt;
+  height: 12pt;
+  margin: -6pt 0 0 -0.5pt;
+  background: var(--text);
+}
+
+.bar-key {
+  margin-top: 4pt;
+  color: var(--muted);
+  font-size: 8.5pt;
+}
+
+.bar-key .typical-mark {
+  position: static;
+  display: inline-block;
+  margin: 0 4pt 0 0;
+  vertical-align: middle;
+}
+
+/* Stacked: each name on its own line above its bar, across the whole
+   width. Rows share one grid, so the figures line up from row to row. */
+
+.stacked {
+  display: grid;
+  grid-template-columns: 1fr repeat(4, auto);
+}
+
+.stacked caption {
+  display: block;
+  grid-column: 1 / -1;
+}
+
+.stacked thead,
+.stacked tbody,
+.stacked tr {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.stacked thead th:first-child,
+.stacked th[scope='row'] {
+  grid-column: 1 / -1;
+}
+
+.stacked th[scope='row'] {
+  padding: 4pt 0 0;
+  border-bottom: 0;
+}
+
+.stacked .bar-cell {
+  width: auto;
+}
+
+/* The rate table's step names stay on one line. */
 .rates th[scope='row'] {
   white-space: nowrap;
 }

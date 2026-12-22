@@ -401,8 +401,10 @@ describe('reportPage', () => {
     expect(footer).toContain('analytics-reporting-mcp 1.2.3');
   });
 
-  it('shows where visitors came from as three tables: channels, referrers and campaigns', () => {
+  it('shows where visitors came from as three bar lists: channels, referrers and campaigns', () => {
     const section = elementWithClass(pageFor({ data: withLists }), 'traffic-sources');
+
+    expect(section.match(/<table class="bar-list">/g)).toHaveLength(3);
 
     for (const caption of [
       'Visits by channel',
@@ -417,6 +419,7 @@ describe('reportPage', () => {
     expect(section).toContain('<th scope="row">Search</th>');
     expect(section).toContain('<th scope="row">github.com</th>');
     expect(section).toContain('<th scope="row">december-newsletter</th>');
+    expect(section.match(/class="bar-key"/g)).toHaveLength(1);
   });
 
   it('says there is no data for each empty source list', () => {
@@ -425,23 +428,27 @@ describe('reportPage', () => {
     expect(section.match(/No data for this period/g)).toHaveLength(3);
   });
 
-  it('shows the top pages as a table of paths, with views, entries and exits', () => {
+  it('shows the top pages as a stacked bar list of paths, with views and visits started there', () => {
     const section = elementWithClass(pageFor({ data: withLists }), 'top-pages');
+    const table = elementWithClass(section, 'stacked', 'table');
 
-    expect(section).toContain(
+    expect(table).toContain(
       '<caption>Top pages by views, against a typical two weeks over the last three months</caption>',
     );
-    expect(section).toContain(
-      '<thead><tr><th scope="col">Page</th><th scope="col">Views</th><th scope="col">Share</th>' +
-        '<th scope="col">vs typical</th><th scope="col">Entries</th><th scope="col">Exits</th></tr></thead>',
+    expect(table).toContain(
+      '<thead><tr><th scope="col">Page</th><th scope="col" aria-hidden="true"></th>' +
+        '<th scope="col">Views</th><th scope="col">Share</th><th scope="col">vs typical</th>' +
+        '<th scope="col">Started here</th></tr></thead>',
     );
-    expect(section).toContain('<th scope="row">/grant/</th>');
-    expect(section).toContain('<td>400</td><td>250</td></tr>');
-    expect(section).toContain(`<th scope="row">${LONG_PATH}</th>`);
+    expect(table).toContain('<th scope="row">/grant/</th>');
+    expect(table).toContain('<td>400 started here</td></tr>');
+    expect(table).toContain(`<th scope="row">${LONG_PATH}</th>`);
+    expect(section).not.toMatch(/exits/i);
     expect(section).not.toContain('<a');
+    expect(section.match(/class="bar-key"/g)).toHaveLength(1);
   });
 
-  it('shows clicks out as two tables, by destination and by page section', () => {
+  it('shows clicks out as two bar lists, by destination and by page section', () => {
     const section = elementWithClass(pageFor({ data: { ...flagged, clicks: CLICKS } }), 'clicks');
 
     expect(section).toContain(
@@ -450,13 +457,18 @@ describe('reportPage', () => {
     expect(section).toContain(
       '<caption>Clicks out to other sites by page section, against a typical two weeks over the last three months</caption>',
     );
+    expect(section.match(/<table class="bar-list">/g)).toHaveLength(2);
     expect(section).toContain(
-      '<thead><tr><th scope="col">Destination</th><th scope="col">Clicks</th>',
+      '<thead><tr><th scope="col">Destination</th><th scope="col" aria-hidden="true"></th>' +
+        '<th scope="col">Clicks</th>',
     );
-    expect(section).toContain('<th scope="row">Other sites</th><td>316</td><td>52.7%</td>');
-    expect(section).toContain(
-      '<th scope="row">grant</th><td>223</td><td>37.2%</td><td>No baseline</td>',
+    expect(section).toMatch(
+      /<th scope="row">Other sites<\/th><td class="bar-cell"[^]*?<\/td><td>316<\/td><td>52\.7%<\/td>/,
     );
+    expect(section).toMatch(
+      /<th scope="row">grant<\/th><td class="bar-cell"[^]*?<\/td><td>223<\/td><td>37\.2%<\/td><td>No baseline<\/td>/,
+    );
+    expect(section.match(/class="bar-key"/g)).toHaveLength(1);
   });
 
   it('shows each conversion step as a rate of page visitors, with its typical and change in points', () => {
@@ -510,8 +522,10 @@ describe('reportPage', () => {
     expect(section).not.toContain('<table');
   });
 
-  it('shows the audience as two tables, countries and browser languages', () => {
+  it('shows the audience as two bar lists, countries and browser languages', () => {
     const section = elementWithClass(pageFor({ data: withLists }), 'audience');
+
+    expect(section.match(/<table class="bar-list">/g)).toHaveLength(2);
 
     expect(section).toContain(
       '<caption>Top countries by visits, against a typical two weeks over the last three months</caption>',
@@ -522,6 +536,7 @@ describe('reportPage', () => {
     );
     expect(section).toContain('<th scope="row">Germany</th>');
     expect(section).toContain('<th scope="row">English</th>');
+    expect(section.match(/class="bar-key"/g)).toHaveLength(1);
   });
 
   it('says there is no data for an empty list', () => {
@@ -548,6 +563,14 @@ describe('reportPage', () => {
       'Lists compare each item with a typical two weeks over the last three months. An item ' +
         "with none in that time (no visits, views or clicks) is marked 'none in prior 3 months': " +
         'it may be new, or an older item that came back.',
+    );
+  });
+
+  it('explains the typical tick on bar lists', () => {
+    const section = textOf(elementWithClass(pageFor(), 'how-to-read'));
+
+    expect(section).toContain(
+      'In bar lists, the thin vertical line marks a typical two weeks over the last three months.',
     );
   });
 
