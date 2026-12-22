@@ -53,24 +53,30 @@ function rateTile(rate: Rate, step: RateStep, label: string): SafeHtml {
   const path = `clicks.rates.${step}`;
   const ratePercent =
     rate.ratePercent === null ? 'No data' : formatFigure(`${path}.ratePercent`, rate.ratePercent);
-  const typical =
-    rate.typicalRatePercent === null
-      ? 'no baseline'
-      : formatFigure(`${path}.typicalRatePercent`, rate.typicalRatePercent);
   return html`<div class="tile rate-${step}">
 <h3>${label}</h3>
 <p class="value">${ratePercent}</p>
 ${rate.change.lowVolume && html`<p class="badge low-volume">Low volume</p>`}
-<p class="changes">${rateChangeCell(rate, path)} vs typical (${typical})</p>
+<p class="changes">${changesLine(rate, path)}</p>
 <p class="context">${formatFigure(`${path}.clickers`, rate.clickers)} of ${formatFigure(`${path}.visitors`, rate.visitors)} page visitors clicked</p>
 </div>`;
 }
 
-// The first that applies: low volume, no rate, no baseline, else the signed
-// change in points.
-function rateChangeCell(rate: Rate, path: string): SafeHtml {
+// On low volume, only the typical rate: the badge already says low volume,
+// and the tile gives no change.
+function changesLine(rate: Rate, path: string): SafeHtml {
+  const typical =
+    rate.typicalRatePercent === null
+      ? null
+      : formatFigure(`${path}.typicalRatePercent`, rate.typicalRatePercent);
+  if (rate.change.lowVolume) return typical === null ? html`No baseline` : html`Typical ${typical}`;
+  return html`${rateChange(rate, path)} vs typical (${typical ?? 'no baseline'})`;
+}
+
+// The first that applies: no rate, no baseline, else the signed change in
+// points.
+function rateChange(rate: Rate, path: string): SafeHtml {
   const { change } = rate;
-  if (change.lowVolume) return html`Low volume`;
   if (rate.ratePercent === null) return html`No data`;
   if (change.pointChange === null) return html`No baseline`;
   return withArrow(

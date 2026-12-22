@@ -512,7 +512,17 @@ describe('reportPage', () => {
 
     expect(contact).toContain('<p class="value">7.5%</p>');
     expect(contact).toContain('<p class="badge low-volume">Low volume</p>');
-    expect(textOf(contact)).toContain('(no baseline)');
+  });
+
+  it('gives only the typical rate on a low-volume tile, leaving low volume to the badge', () => {
+    const section = elementWithClass(pageFor({ data: { ...flagged, clicks: CLICKS } }), 'clicks');
+    const newsletter = elementWithClass(section, 'rate-newsletter', 'div');
+    const contact = elementWithClass(section, 'rate-contact', 'div');
+
+    expect(newsletter).toContain('<p class="changes">Typical 4.5%</p>');
+    expect(contact).toContain('<p class="changes">No baseline</p>');
+    expect(newsletter.match(/Low volume/g)).toHaveLength(1);
+    expect(contact.match(/Low volume/g)).toHaveLength(1);
   });
 
   it('says submit clicks are not signups, and says signups nowhere else', () => {
