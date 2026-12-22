@@ -189,10 +189,38 @@ digit can't be checked against the data, so the server rejects it.
 Pass the sections to `renderReport` as `sections`. Its input schema gives
 the shape, the number of bullets and the word limits. What goes in each:
 
-- **`summary`**: the most important things a reader should know about the
-  two weeks, flagged metrics first. If nothing is flagged, say traffic was
-  in line with a typical two weeks. A list item may earn a bullet when it
-  stands out (see **How to read the lists**).
+- **`summary`**: the gist of the two weeks, for a reader who reads
+  nothing else. Each fact belongs in one place in the report: the key
+  figure tiles show every metric's change against both baselines, and
+  `anomalies` gives each flagged metric's changes and what they coincide
+  with. The summary repeats neither.
+  - Flagged metrics: one short bullet first, naming in plain words what
+    was unusual, such as "Visits were unusually short", with no figures
+    and no explanation: the tiles and `anomalies` give those. Several
+    flagged metrics share that one bullet.
+  - Then what the tiles and `anomalies` don't say: what stood out in the
+    lists (sources, top pages, audience, clicks out), and list items that
+    moved together, such as a channel and a country. Say they coincide;
+    never say one caused the other. An item earns a bullet when it stands
+    out (see **How to read the lists**).
+  - Cite only the figures a bullet needs to make its point. A bullet with
+    no figure is fine.
+  - If nothing is flagged, say traffic was in line with a typical two
+    weeks, then what stood out in the lists, if anything.
+
+  Not this, which repeats the bounce rate tile and `anomalies`:
+
+  ```
+  Bounce rate rose {{traffic.changes.bounceRatePercent.threeMonths.pointChange}} and {{traffic.changes.bounceRatePercent.sixMonths.pointChange}} against a typical two weeks over three and six months.
+  ```
+
+  But this: one bullet naming what was unusual, then one on what the
+  lists show:
+
+  ```
+  Visits were unusually short, and more visitors than usual left after one page.
+  Search sent fewer visits than usual, down {{sources.channels.items.1.change.percentChange}}, while direct visits rose {{sources.channels.items.0.change.percentChange}}.
+  ```
 - **`anomalies`**: one entry per flagged metric. Say what changed against
   both baselines and what it coincides with (see **Explaining a change**).
 - **`trafficNote`**: anything a reader needs to read the figures fairly:
