@@ -473,14 +473,11 @@ describe('reportPage', () => {
     );
     expect(section).toContain('<th scope="col">Destination</th>');
     expect(section).toContain('<th scope="col">Section</th>');
-    expect(section).toContain('<th scope="row">Other sites</th><td>316</td><td>52.7%</td>');
-    expect(section).toContain(
-      '<th scope="row">All other destinations</th><td>284</td><td>47.3%</td>',
-    );
-    expect(section).toContain(
-      '<th scope="row">grant</th><td>223</td><td>37.2%</td><td>No baseline</td>',
-    );
-    expect(section).toContain('<th scope="row">All other sections</th><td>377</td><td>62.8%</td>');
+    expect(section).toContain('<th scope="row">Other sites</th><td>316</td><td><span');
+    expect(section).toContain('<th scope="row">All other destinations</th><td>284</td><td><span');
+    expect(section).toContain('<th scope="row">grant</th><td>223</td><td>No baseline</td>');
+    expect(section).toContain('<th scope="row">All other sections</th><td>377</td><td><span');
+    expect(section).not.toContain('<th scope="col">Share</th>');
     expect(section).not.toContain('bar-list');
     expect(section).not.toContain('bar-key');
   });

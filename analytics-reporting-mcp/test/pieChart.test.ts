@@ -43,6 +43,21 @@ function legendRowOf(pie: string, name: string): string {
   return pie.slice(start, pie.indexOf('</tr>', header) + '</tr>'.length);
 }
 
+// The text of every SVG label with the class, in markup order.
+function textsOf(pie: string, className: string): string[] {
+  const pattern = new RegExp(`<text class="${className}[^"]*"[^>]*>([^<]*)</text>`, 'g');
+  return [...pie.matchAll(pattern)].map((match) => match[1] ?? '');
+}
+
+function outsideLabelsOf(pie: string): { anchor: string; x: number; y: number }[] {
+  const pattern = /<text class="outside-label" text-anchor="(\w+)" x="([-\d.]+)" y="([-\d.]+)">/g;
+  return [...pie.matchAll(pattern)].map((match) => ({
+    anchor: match[1] ?? '',
+    x: Number(match[2]),
+    y: Number(match[3]),
+  }));
+}
+
 describe('sliceAngles', () => {
   it('splits the circle in proportion, clockwise from the top', () => {
     const angles = sliceAngles([300, 100], 400);
@@ -60,7 +75,8 @@ describe('clicksPie', () => {
     const pie = pieOf(DESTINATIONS);
 
     expect(pie).toMatch(/<path class="slice-1"[^>]*>[^]*<path class="slice-other"/);
-    expect(legendRowOf(pie, 'All other destinations')).toContain('<td>284</td><td>47.3%</td>');
+    expect(legendRowOf(pie, 'All other destinations')).toContain('<td>284</td>');
+    expect(pie).toMatch(/<text class="slice-label ink-text"[^>]*>47\.3%<\/text>/);
   });
 
   it('leaves out the remainder slice when it is 0', () => {
@@ -133,7 +149,7 @@ describe('clicksPie', () => {
     );
   });
 
-  it('labels slices of at least 8% with their share, and not smaller ones', () => {
+  it('labels slices of at least 8% inside, and smaller ones outside with a line', () => {
     const pie = pieOf({
       total: 1_000,
       items: [
@@ -143,9 +159,51 @@ describe('clicksPie', () => {
       ],
       other: { value: 0, sharePercent: 0 },
     });
-    const labels = [...pie.matchAll(/<text [^>]*>([^<]*)<\/text>/g)].map((match) => match[1]);
 
-    expect(labels).toEqual(['90.0%', '8.0%']);
+    expect(textsOf(pie, 'slice-label')).toEqual(['90.0%', '8.0%']);
+    expect(textsOf(pie, 'outside-label')).toEqual(['2.0%']);
+    expect(pie.match(/<line class="leader"/g)).toHaveLength(1);
+  });
+
+  it("puts an outside label in a column beside the pie, on its slice's side", () => {
+    // A small first slice ends just right of 12 o'clock; a small last one
+    // starts just left of it.
+    const pie = pieOf({
+      total: 1_000,
+      items: [
+        item({ name: 'Right', value: 50, sharePercent: 5 }),
+        item({ name: 'Big', value: 900, sharePercent: 90 }),
+      ],
+      other: { value: 50, sharePercent: 5 },
+    });
+    const outside = outsideLabelsOf(pie);
+
+    expect(outside.map(({ anchor, x }) => ({ anchor, x }))).toEqual([
+      { anchor: 'start', x: 178 },
+      { anchor: 'end', x: -8 },
+    ]);
+  });
+
+  it('pushes outside labels in a column apart, so they never overlap', () => {
+    const pie = pieOf({
+      total: 1_000,
+      items: [
+        item({ value: 700, sharePercent: 70 }),
+        item({ name: 'blog', value: 200, sharePercent: 20 }),
+        item({ name: 'events', value: 50, sharePercent: 5 }),
+        item({ name: 'Home page', value: 30, sharePercent: 3 }),
+        item({ name: 'summit', value: 10, sharePercent: 1 }),
+      ],
+      other: { value: 10, sharePercent: 1 },
+    });
+    const ys = outsideLabelsOf(pie)
+      .map(({ y }) => y)
+      .sort((a, b) => a - b);
+
+    expect(ys).toHaveLength(4);
+    for (let index = 1; index < ys.length; index++) {
+      expect((ys[index] ?? 0) - (ys[index - 1] ?? 0)).toBeGreaterThanOrEqual(12);
+    }
   });
 
   it('inks each label for contrast on its slice', () => {
@@ -165,22 +223,22 @@ describe('clicksPie', () => {
     ]);
   });
 
-  it('shows each legend row with its value, share and change, the remainder with no typical', () => {
+  it('shows each legend row with its value and change, the remainder with no typical', () => {
     const pie = pieOf(DESTINATIONS);
 
     expect(pie).toContain('<table class="pie-legend">\n<caption>' + OPTIONS.caption + '</caption>');
     expect(pie).toContain(
       '<thead><tr><th scope="col" aria-hidden="true"></th><th scope="col">Destination</th>' +
-        '<th scope="col">Clicks</th><th scope="col">Share</th><th scope="col">vs typical</th></tr></thead>',
+        '<th scope="col">Clicks</th><th scope="col">vs typical</th></tr></thead>',
     );
     expect(legendRowOf(pie, 'Other sites')).toBe(
       '<tr><td aria-hidden="true"><span class="swatch slice-1"></span></td>' +
-        '<th scope="row">Other sites</th><td>316</td><td>52.7%</td>' +
+        '<th scope="row">Other sites</th><td>316</td>' +
         '<td><span aria-hidden="true">▲</span> +26.4%</td></tr>',
     );
     expect(legendRowOf(pie, 'All other destinations')).toBe(
       '<tr><td aria-hidden="true"><span class="swatch slice-other"></span></td>' +
-        '<th scope="row">All other destinations</th><td>284</td><td>47.3%</td>' +
+        '<th scope="row">All other destinations</th><td>284</td>' +
         '<td><span aria-hidden="true">—</span><span class="visually-hidden">No typical</span></td></tr>',
     );
   });

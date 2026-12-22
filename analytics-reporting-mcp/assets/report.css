@@ -445,17 +445,23 @@ section.lists {
 /* Pies: the pie on the left, its legend beside it, never split. Each slot
    class sets --slice, so a slice and its legend swatch share one color. */
 
+/* Wide enough for the labels beside the pie, which draw outside it. */
 .pie-block {
   display: flex;
-  gap: 12pt;
+  gap: 36pt;
   align-items: flex-start;
   break-inside: avoid;
 }
 
+/* The labels of small slices draw outside the pie, in a column on each
+   side. The gutter keeps the left column out of the page margin, where
+   Chrome prints nothing; the pie stays in one place, labels or not. */
 .pie {
   flex: none;
   width: 45mm;
   height: 45mm;
+  margin-left: 10mm;
+  overflow: visible;
 }
 
 .slice-1 {
@@ -499,12 +505,27 @@ section.lists {
   stroke-linejoin: round;
 }
 
-.pie .slice-label {
+.pie .slice-label,
+.pie .outside-label {
   font-family: Poppins, 'Noto Sans', 'DejaVu Sans', sans-serif;
-  font-size: 11px;
   font-weight: 700;
-  text-anchor: middle;
   dominant-baseline: central;
+}
+
+.pie .slice-label {
+  font-size: 11px;
+  text-anchor: middle;
+}
+
+/* A small slice's share, beside the pie, joined to it by a thin line. */
+.pie .outside-label {
+  font-size: 10px;
+  fill: var(--text);
+}
+
+.pie .leader {
+  stroke: var(--muted);
+  stroke-width: 0.75px;
 }
 
 /* Label ink per slot, each at least 4.5:1 on its slice. */
