@@ -16,6 +16,19 @@ describe('loadReportAssets', () => {
     expect(assets.logoSvg).toMatch(/^<svg /);
   });
 
+  // The chart's SVG bars share the class name, and Chrome reads a CSS height
+  // as a rect's height: an unscoped .bar rule would flatten the chart.
+  it('styles list bars only inside bar lists, never the chart bars', () => {
+    const { css } = loadReportAssets(ASSETS_DIRECTORY);
+    const selectors = css.match(/(?<=^|[{}])[^{}@]+(?=\{)/g) ?? [];
+    const unscopedBar = selectors
+      .flatMap((list) => list.split(','))
+      .map((selector) => selector.trim())
+      .filter((selector) => /^\.bar(?![\w-])/.test(selector));
+
+    expect(unscopedBar).toEqual([]);
+  });
+
   it('inlines a font as base64', () => {
     const directory = writeTempTree({
       'report.css': '@font-face { src: url("fonts/a.woff2") format("woff2"); }',

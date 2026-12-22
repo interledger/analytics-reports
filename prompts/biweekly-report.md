@@ -77,14 +77,14 @@ When you write about them:
 websites and UTM campaigns, then the top countries and browser languages.
 `topPages` counts views. `clicks.destinations` and `clicks.bySection`
 count clicks out to other sites. The template prints each list as a
-table, so don't repeat them.
+bar chart with its figures, so don't repeat them.
 
 - Cite a list item only if it matters for the summary. Name it by its
   `name` placeholder, such as `{{audience.countries.items.0.name}}`, and
   give its `value`, `sharePercent` or change as placeholders too.
 - Each item is compared with a typical two weeks over the last three
   months. Never call a list change unusual: lists are never flagged.
-- `noRecentHistory: true` means "none in prior 3 months": no visits, views
+- `noRecentHistory: true` means "none before": no visits, views
   or clicks (by the list's measure) in the last three months. Never call
   such an item new or newly published: it may be an older item that came
   back.
