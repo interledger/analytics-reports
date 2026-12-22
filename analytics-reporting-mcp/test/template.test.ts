@@ -455,27 +455,34 @@ describe('reportPage', () => {
     expect(section.match(/class="bar-key"/g)).toHaveLength(1);
   });
 
-  it('shows clicks out as two bar lists, by destination and by page section', () => {
+  it('shows clicks out as two pies, by destination and by page section', () => {
     const section = elementWithClass(pageFor({ data: { ...flagged, clicks: CLICKS } }), 'clicks');
 
+    expect(section.match(/<svg class="pie"/g)).toHaveLength(2);
+    expect(section).toContain(
+      '<title id="clicks-destinations-pie-title">Clicks out by destination</title>',
+    );
+    expect(section).toContain(
+      '<title id="clicks-bySection-pie-title">Clicks out by page section</title>',
+    );
     expect(section).toContain(
       '<caption>Top destinations of clicks out to other sites, against a typical two weeks over the last three months</caption>',
     );
     expect(section).toContain(
       '<caption>Clicks out to other sites by page section, against a typical two weeks over the last three months</caption>',
     );
-    expect(section.match(/<table class="bar-list">/g)).toHaveLength(2);
+    expect(section).toContain('<th scope="col">Destination</th>');
+    expect(section).toContain('<th scope="col">Section</th>');
+    expect(section).toContain('<th scope="row">Other sites</th><td>316</td><td>52.7%</td>');
     expect(section).toContain(
-      '<thead><tr><th scope="col">Destination</th><th scope="col" aria-hidden="true"></th>' +
-        '<th scope="col">Clicks</th>',
+      '<th scope="row">All other destinations</th><td>284</td><td>47.3%</td>',
     );
-    expect(section).toMatch(
-      /<th scope="row">Other sites<\/th><td class="bar-cell"[^]*?<\/td><td>316<\/td><td>52\.7%<\/td>/,
+    expect(section).toContain(
+      '<th scope="row">grant</th><td>223</td><td>37.2%</td><td>No baseline</td>',
     );
-    expect(section).toMatch(
-      /<th scope="row">grant<\/th><td class="bar-cell"[^]*?<\/td><td>223<\/td><td>37\.2%<\/td><td>No baseline<\/td>/,
-    );
-    expect(section.match(/class="bar-key"/g)).toHaveLength(1);
+    expect(section).toContain('<th scope="row">All other sections</th><td>377</td><td>62.8%</td>');
+    expect(section).not.toContain('bar-list');
+    expect(section).not.toContain('bar-key');
   });
 
   it('shows each conversion step as a rate of page visitors, with its typical and change in points', () => {
@@ -519,6 +526,7 @@ describe('reportPage', () => {
     const section = elementWithClass(pageFor(), 'clicks');
 
     expect(textOf(section).match(/No data for this period/g)).toHaveLength(2);
+    expect(section).not.toContain('<svg class="pie"');
     expect(section).toContain('<table class="comparison ranked-list rates">');
   });
 

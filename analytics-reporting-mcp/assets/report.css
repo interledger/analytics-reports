@@ -3,7 +3,7 @@
  * tokens. Fonts are local files in fonts/: loadReportAssets inlines each
  * one as a data URL, and refuses a reference to anything else.
  * Meaning never rests on color alone: changes carry signs and arrows, the
- * period bar its own label.
+ * period bar its own label, pie slices their names in the legend.
  */
 
 @font-face {
@@ -30,6 +30,12 @@
   --color-ocean-150: #022836;
   --color-deep-teal-100: #09967e;
   --color-tangerine-150: #dd6a02;
+  --color-orchid-100: #80409d;
+  --color-forest-green-100: #006b49;
+  --color-raspberry-150: #c11f4e;
+  --color-emerald-100: #4ec97e;
+  --color-lagoon-100: #35a6c0;
+  --color-lavender-150: #e48eff;
   --color-ice-mint-50: #f3fffc;
   --color-ice-indigo-50: #f2f3ff;
   --color-neutral-100: #292929;
@@ -51,6 +57,18 @@
      keeps 3.7:1 on white; the tick 4.2:1 on the bar and 15.5:1 on white. */
   --list-bar: var(--color-deep-teal-100);
   --typical-mark: var(--color-ocean-150);
+  /* Pie slices, by rank: the color follows the slot, never cycled. Checked
+     as a set: every pair apart for normal and colorblind vision. Slots 5–7
+     fall under 3:1 on white; the legend names every slice, so that's allowed.
+     Everything outside the top items is gray. */
+  --slice-1: var(--color-orchid-100);
+  --slice-2: var(--color-forest-green-100);
+  --slice-3: var(--color-tangerine-150);
+  --slice-4: var(--color-raspberry-150);
+  --slice-5: var(--color-emerald-100);
+  --slice-6: var(--color-lagoon-100);
+  --slice-7: var(--color-lavender-150);
+  --slice-other: var(--color-neutral-25);
   --tile: var(--color-ice-mint-50);
   --callout: var(--color-ice-indigo-50);
 }
@@ -308,7 +326,8 @@ section.lists {
 .bar-list + .bar-list,
 .bar-list + .list-empty,
 .list-empty + .bar-list,
-.bar-key + .ranked-list {
+.pie-block + .ranked-list,
+.list-empty + .ranked-list {
   margin-top: 10pt;
 }
 
@@ -439,6 +458,140 @@ section.lists {
 
 .stacked .bar-cell {
   width: auto;
+}
+
+/* Pies: the pie on the left, its legend beside it, never split. Each slot
+   class sets --slice, so a slice and its legend swatch share one color. */
+
+.pie-block {
+  display: flex;
+  gap: 12pt;
+  align-items: flex-start;
+  break-inside: avoid;
+}
+
+.pie-block + .pie-block,
+.pie-block + .list-empty,
+.list-empty + .pie-block {
+  margin-top: 10pt;
+}
+
+.pie {
+  flex: none;
+  width: 45mm;
+  height: 45mm;
+}
+
+.slice-1 {
+  --slice: var(--slice-1);
+}
+
+.slice-2 {
+  --slice: var(--slice-2);
+}
+
+.slice-3 {
+  --slice: var(--slice-3);
+}
+
+.slice-4 {
+  --slice: var(--slice-4);
+}
+
+.slice-5 {
+  --slice: var(--slice-5);
+}
+
+.slice-6 {
+  --slice: var(--slice-6);
+}
+
+.slice-7 {
+  --slice: var(--slice-7);
+}
+
+.slice-other {
+  --slice: var(--slice-other);
+}
+
+/* The white edge is the 2px gap between slices. */
+.pie path,
+.pie circle {
+  fill: var(--slice);
+  stroke: var(--color-white);
+  stroke-width: 2px;
+  stroke-linejoin: round;
+}
+
+.pie .slice-label {
+  font-family: Poppins, 'Noto Sans', 'DejaVu Sans', sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+/* Label ink per slot, each at least 4.5:1 on its slice. */
+.pie .ink-white {
+  fill: var(--color-white);
+}
+
+.pie .ink-black {
+  fill: #000;
+}
+
+.pie .ink-text {
+  fill: var(--text);
+}
+
+.pie-legend {
+  flex: 1;
+  border-collapse: collapse;
+  font-size: 9pt;
+}
+
+.pie-legend caption {
+  margin-bottom: 4pt;
+  color: var(--muted);
+  text-align: left;
+}
+
+.pie-legend th,
+.pie-legend td {
+  padding: 3pt 6pt;
+  border-bottom: 0.75pt solid var(--rule);
+  text-align: right;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.pie-legend th[scope='row'] {
+  width: 100%;
+  font-weight: 400;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Column headings for screen readers only, as in the bar lists. */
+.pie-legend thead th {
+  padding: 0;
+  border: 0;
+  font-size: 1px;
+  line-height: 1px;
+  color: transparent;
+}
+
+.pie-legend td:first-child {
+  padding-right: 0;
+}
+
+.swatch {
+  display: block;
+  width: 8pt;
+  height: 8pt;
+  border-radius: 1.5pt;
+  background: var(--slice);
 }
 
 /* The rate table's step names stay on one line. */

@@ -6,6 +6,7 @@
 import type { ReportData } from '../../report/reportData.js';
 import { formatFigure } from '../format.js';
 import { html, type SafeHtml } from './html.js';
+import { roundCoordinate } from './svg.js';
 
 const WIDTH = 640;
 const HEIGHT = 240;
@@ -15,7 +16,6 @@ const BAR_SHARE = 0.7;
 const PLOT_HEIGHT = HEIGHT - VALUE_LABEL_SPACE - DATE_LABEL_SPACE;
 const PLOT_BOTTOM = HEIGHT - DATE_LABEL_SPACE;
 const LABEL_GAP = 6;
-const DECIMALS = 2;
 const TITLE_ID = 'visitors-chart-title';
 const DESC_ID = 'visitors-chart-desc';
 const SHORT_DATE = new Intl.DateTimeFormat('en-US', {
@@ -77,13 +77,9 @@ function drawBar(bar: Bar, slotStart: number, slot: number, tallest: number): Sa
   const y = PLOT_BOTTOM - height;
   const center = slotStart + slot / 2;
   const className = bar.isPeriod ? 'bar period' : 'bar';
-  return html`<rect class="${className}" x="${round(x)}" y="${round(y)}" width="${round(width)}" height="${round(height)}"></rect><text class="value" x="${round(center)}" y="${round(y - LABEL_GAP)}">${bar.value}</text><text class="label" x="${round(center)}" y="${HEIGHT - LABEL_GAP}">${bar.label}</text>`;
+  return html`<rect class="${className}" x="${roundCoordinate(x)}" y="${roundCoordinate(y)}" width="${roundCoordinate(width)}" height="${roundCoordinate(height)}"></rect><text class="value" x="${roundCoordinate(center)}" y="${roundCoordinate(y - LABEL_GAP)}">${bar.value}</text><text class="label" x="${roundCoordinate(center)}" y="${HEIGHT - LABEL_GAP}">${bar.label}</text>`;
 }
 
 function shortDate(date: string): string {
   return SHORT_DATE.format(new Date(`${date}T00:00:00Z`));
-}
-
-function round(value: number): number {
-  return Number(value.toFixed(DECIMALS));
 }

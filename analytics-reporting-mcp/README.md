@@ -92,8 +92,8 @@ The page is HTML built by typed functions ([`src/render/template/`](src/render/t
 - a tile per metric: the change against the 3- and 6-month typical two weeks, each with ▲/▼ **and** its sign, and a *Low volume* or *Unusual change* badge. A smaller line under them gives the change against the previous two weeks and the same two weeks last year, for context, never flagged (*no data* for last year when Umami has none)
 - the unusual changes, each with a *Based on* line naming its `contextPaths`
 - a chart of visitors per two weeks
-- the top pages, sources, audience and clicks out lists, in that order, as bar lists: a bar per item, with a dark tick for its typical two weeks over the last three months only when the item shows a change, and a key under each section that has a tick. Each item shows its value, share and change, or *No baseline*, *None before* or *Low volume* instead of a change. A top page's path sits on its own line above its bar; its entries and exits stay in the data only. Bars are hidden from screen readers; the figures beside them, in the same rows, are real text. An empty list says *No data for this period.*
-- in the clicks out section, a table of conversion rates (clicked ÷ page visitors, with the change in points) and a note that submit clicks are not signups
+- the top pages, sources and audience lists, in that order, as bar lists: a bar per item, with a dark tick for its typical two weeks over the last three months only when the item shows a change, and a key under each section that has a tick. Each item shows its value, share and change, or *No baseline*, *None before* or *Low volume* instead of a change. A top page's path sits on its own line above its bar; its entries and exits stay in the data only. Bars are hidden from screen readers; the figures beside them, in the same rows, are real text. An empty list says *No data for this period.*
+- the clicks out section: a pie per list, by destination and by page section, largest slice first and clockwise from 12 o'clock, with a gray *All other destinations* or *All other sections* slice for the clicks outside the top 5 (left out when 0). Slices of 8% or more carry their share. Beside each pie, a legend table names every slice with its swatch, clicks, share and change (the remainder has no typical, so no change). Each pie is an image whose description lists every slice with its clicks and share. An empty list says *No data for this period.* Then a table of conversion rates (clicked ÷ page visitors, with the change in points) and a note that submit clicks are not signups
 - the traffic note
 - a fixed *How to read this report* text: the flagging rule with the site's thresholds, the low-volume rule, and how to read lists, their typical tick and rates
 - a footer with the notes on the figures, when they were collected, and the server's name and version
@@ -239,7 +239,7 @@ src/
   report/                 # The report data: windows, one module per section, shared list,
                           #   change, rate and anomaly arithmetic, the whole output
   render/                 # Sections schema, figure check, value formats, PDF printing
-  render/template/        # The HTML page, one module per section, bar lists, charts, the
+  render/template/        # The HTML page, one module per section, bar lists, pies, charts, the
                           #   escaping html tag, the asset loader
   umami/client.ts         # Requests to the Umami API, and errors that never show the API key
   umami/connection.ts     # The Umami connection check

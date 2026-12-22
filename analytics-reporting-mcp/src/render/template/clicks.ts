@@ -1,4 +1,4 @@
-// Clicks out to other sites, by destination and by page section,
+// Clicks out to other sites, by destination and by page section, as pies,
 // and each conversion step as a rate of page visitors. Rates are submit
 // clicks, never signups: the site doesn't record a completed signup.
 
@@ -8,7 +8,8 @@ import type { ReportData } from '../../report/reportData.js';
 import { formatFigure } from '../format.js';
 import { withArrow } from './arrow.js';
 import { html, type SafeHtml } from './html.js';
-import { barList, LIST_COMPARISON, typicalKey } from './barList.js';
+import { LIST_COMPARISON } from './barList.js';
+import { clicksPie } from './pieChart.js';
 
 type RateStep = keyof ClicksSection['rates'];
 
@@ -22,19 +23,20 @@ export function clicks(data: ReportData): SafeHtml {
   const { destinations, bySection, rates } = data.clicks;
   return html`<section class="clicks lists">
 <h2>Clicks out and conversions</h2>
-${barList(destinations, {
+${clicksPie(destinations, {
+  title: 'Clicks out by destination',
   caption: `Top destinations of clicks out to other sites, ${LIST_COMPARISON}`,
   itemHeading: 'Destination',
-  valueHeading: 'Clicks',
   pathPrefix: 'clicks.destinations',
+  otherName: 'All other destinations',
 })}
-${barList(bySection, {
+${clicksPie(bySection, {
+  title: 'Clicks out by page section',
   caption: `Clicks out to other sites by page section, ${LIST_COMPARISON}`,
   itemHeading: 'Section',
-  valueHeading: 'Clicks',
   pathPrefix: 'clicks.bySection',
+  otherName: 'All other sections',
 })}
-${typicalKey([destinations, bySection])}
 ${ratesTable(rates)}
 <p class="clicks-note">Submit clicks are not completed signups: the site doesn't yet record a successful newsletter signup or contact message.</p>
 </section>`;
