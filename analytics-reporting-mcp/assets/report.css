@@ -44,6 +44,9 @@
      white. */
   --bar: var(--color-ocean-100);
   --bar-period: var(--color-tangerine-150);
+  /* The typical tick on bar lists: orange, so it stands out on and off the
+     dark bar (3:1 against both, and against white). */
+  --typical-mark: var(--color-tangerine-150);
   --tile: var(--color-ice-mint-50);
   --callout: var(--color-ice-indigo-50);
 }
@@ -363,10 +366,10 @@ section.lists {
 .typical-mark {
   position: absolute;
   top: 50%;
-  width: 1pt;
+  width: 1.5pt;
   height: 12pt;
-  margin: -6pt 0 0 -0.5pt;
-  background: var(--text);
+  margin: -6pt 0 0 -0.75pt;
+  background: var(--typical-mark);
 }
 
 .bar-key {
@@ -387,7 +390,7 @@ section.lists {
 
 .stacked {
   display: grid;
-  grid-template-columns: 1fr repeat(4, auto);
+  grid-template-columns: 1fr repeat(3, auto);
 }
 
 .stacked caption {
@@ -401,6 +404,21 @@ section.lists {
   display: grid;
   grid-column: 1 / -1;
   grid-template-columns: subgrid;
+}
+
+/* Grid cells ignore vertical-align: center the bar, its tick and the
+   figures on one line, as in the other bar lists. Cells then differ in
+   height, so the rule goes under the row, not under each cell. */
+.stacked tr {
+  align-items: center;
+}
+
+.stacked tbody tr {
+  border-bottom: 0.75pt solid var(--rule);
+}
+
+.stacked td {
+  border-bottom: 0;
 }
 
 .stacked thead th:first-child,

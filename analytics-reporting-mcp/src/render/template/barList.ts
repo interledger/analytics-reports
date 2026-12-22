@@ -9,20 +9,13 @@ import { formatFigure } from '../format.js';
 import { withArrow } from './arrow.js';
 import { html, type SafeHtml } from './html.js';
 
-/** A figure an item has besides the list's own, shown after the change. */
-export interface ExtraColumn<T> {
-  heading: string;
-  cell: (item: T, path: string) => SafeHtml;
-}
-
-export interface BarListOptions<T extends RankedItem> {
+export interface BarListOptions {
   /** States the measure and the comparison. */
   caption: string;
   itemHeading: string;
   valueHeading: string;
   /** The list's path in the report data, such as audience.countries. */
   pathPrefix: string;
-  extra?: ExtraColumn<T>;
   /** Puts each row's name on its own line above the bar, for long names. */
   stacked?: boolean;
 }
@@ -40,10 +33,7 @@ const NO_DATA = 'No data';
 // Never used: barGeometry gives one per item. Keeps the row types exact.
 const NO_BAR: BarGeometry = { barPercent: 0, typicalPercent: null };
 
-export function barList<T extends RankedItem>(
-  list: Pick<RankedList, 'total'> & { items: readonly T[] },
-  options: BarListOptions<T>,
-): SafeHtml {
+export function barList(list: RankedList, options: BarListOptions): SafeHtml {
   if (list.items.length === 0) {
     return html`<p class="list-empty">${options.caption}: No data for this period.</p>`;
   }
@@ -52,7 +42,7 @@ export function barList<T extends RankedItem>(
   return html`<table class="${tableClass}">
 <caption>${options.caption}</caption>
 ${headerRow(options)}
-<tbody>${list.items.map((item, index) => itemRow(item, geometry[index] ?? NO_BAR, `${options.pathPrefix}.items.${String(index)}`, options.extra))}</tbody>
+<tbody>${list.items.map((item, index) => itemRow(item, geometry[index] ?? NO_BAR, `${options.pathPrefix}.items.${String(index)}`))}</tbody>
 </table>`;
 }
 
@@ -73,13 +63,13 @@ export function barGeometry(items: readonly RankedItem[]): BarGeometry[] {
   }));
 }
 
-// The first that applies: no baseline, none in prior 3 months, low volume,
+// The first that applies: no baseline, none before (0 in every block), low volume,
 // else the signed change. Never "new": an older item that came back looks
 // the same as a new one.
 export function listChangeCell(item: RankedItem, path: string): SafeHtml {
   const { change } = item;
   if (item.typical === null) return html`No baseline`;
-  if (change.noRecentHistory) return html`None in prior 3 months`;
+  if (change.noRecentHistory) return html`None before`;
   if (change.lowVolume) return html`Low volume`;
   if (change.percentChange === null) return html`No baseline`;
   const figure = formatFigure(`${path}.change.percentChange`, change.percentChange);
@@ -88,21 +78,14 @@ export function listChangeCell(item: RankedItem, path: string): SafeHtml {
 
 // The bar column has no heading, and is hidden like its cells, so a screen
 // reader pairs each figure with its own heading.
-function headerRow<T extends RankedItem>(options: BarListOptions<T>): SafeHtml {
-  const extraHeading = options.extra && html`<th scope="col">${options.extra.heading}</th>`;
-  return html`<thead><tr><th scope="col">${options.itemHeading}</th><th scope="col" aria-hidden="true"></th><th scope="col">${options.valueHeading}</th><th scope="col">Share</th><th scope="col">vs typical</th>${extraHeading}</tr></thead>`;
+function headerRow(options: BarListOptions): SafeHtml {
+  return html`<thead><tr><th scope="col">${options.itemHeading}</th><th scope="col" aria-hidden="true"></th><th scope="col">${options.valueHeading}</th><th scope="col">Share</th><th scope="col">vs typical</th></tr></thead>`;
 }
 
-function itemRow<T extends RankedItem>(
-  item: T,
-  geometry: BarGeometry,
-  path: string,
-  extra: ExtraColumn<T> | undefined,
-): SafeHtml {
+function itemRow(item: RankedItem, geometry: BarGeometry, path: string): SafeHtml {
   const share =
     item.sharePercent === null ? NO_DATA : formatFigure(`${path}.sharePercent`, item.sharePercent);
-  const extraCell = extra && html`<td>${extra.cell(item, path)}</td>`;
-  return html`<tr><th scope="row">${item.name}</th>${barCell(geometry)}<td>${formatFigure(`${path}.value`, item.value)}</td><td>${share}</td><td>${listChangeCell(item, path)}</td>${extraCell}</tr>`;
+  return html`<tr><th scope="row">${item.name}</th>${barCell(geometry)}<td>${formatFigure(`${path}.value`, item.value)}</td><td>${share}</td><td>${listChangeCell(item, path)}</td></tr>`;
 }
 
 function barCell({ barPercent, typicalPercent }: BarGeometry): SafeHtml {

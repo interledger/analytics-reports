@@ -1,9 +1,7 @@
 // The most viewed pages, as raw paths in plain text (the PDF links
-// nowhere), with the visits that started on each. Paths are long: each sits
-// on its own line above its bar.
+// nowhere). Paths are long: each sits on its own line above its bar.
 
 import type { ReportData } from '../../report/reportData.js';
-import { formatFigure } from '../format.js';
 import { html, type SafeHtml } from './html.js';
 import { barList, LIST_COMPARISON, typicalKey } from './barList.js';
 
@@ -16,10 +14,6 @@ ${barList(data.topPages, {
   valueHeading: 'Views',
   pathPrefix: 'topPages',
   stacked: true,
-  extra: {
-    heading: 'Started here',
-    cell: (page, path) => html`${formatFigure(`${path}.entries`, page.entries)} started here`,
-  },
 })}
 ${typicalKey()}
 </section>`;

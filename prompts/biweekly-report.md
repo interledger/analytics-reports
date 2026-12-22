@@ -84,7 +84,7 @@ bar chart with its figures, so don't repeat them.
   give its `value`, `sharePercent` or change as placeholders too.
 - Each item is compared with a typical two weeks over the last three
   months. Never call a list change unusual: lists are never flagged.
-- `noRecentHistory: true` means "none in prior 3 months": no visits, views
+- `noRecentHistory: true` means "none before": no visits, views
   or clicks (by the list's measure) in the last three months. Never call
   such an item new or newly published: it may be an older item that came
   back.

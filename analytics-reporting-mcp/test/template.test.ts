@@ -428,7 +428,7 @@ describe('reportPage', () => {
     expect(section.match(/No data for this period/g)).toHaveLength(3);
   });
 
-  it('shows the top pages as a stacked bar list of paths, with views and visits started there', () => {
+  it('shows the top pages as a stacked bar list of paths, by views only', () => {
     const section = elementWithClass(pageFor({ data: withLists }), 'top-pages');
     const table = elementWithClass(section, 'stacked', 'table');
 
@@ -438,12 +438,11 @@ describe('reportPage', () => {
     expect(table).toContain(
       '<thead><tr><th scope="col">Page</th><th scope="col" aria-hidden="true"></th>' +
         '<th scope="col">Views</th><th scope="col">Share</th><th scope="col">vs typical</th>' +
-        '<th scope="col">Started here</th></tr></thead>',
+        '</tr></thead>',
     );
     expect(table).toContain('<th scope="row">/grant/</th>');
-    expect(table).toContain('<td>400 started here</td></tr>');
     expect(table).toContain(`<th scope="row">${LONG_PATH}</th>`);
-    expect(section).not.toMatch(/exits/i);
+    expect(section).not.toMatch(/started here|entries|exits/i);
     expect(section).not.toContain('<a');
     expect(section.match(/class="bar-key"/g)).toHaveLength(1);
   });
@@ -561,7 +560,7 @@ describe('reportPage', () => {
 
     expect(section).toContain(
       'Lists compare each item with a typical two weeks over the last three months. An item ' +
-        "with none in that time (no visits, views or clicks) is marked 'none in prior 3 months': " +
+        "with none in that time (no visits, views or clicks) is marked 'none before': " +
         'it may be new, or an older item that came back.',
     );
   });
@@ -570,7 +569,7 @@ describe('reportPage', () => {
     const section = textOf(elementWithClass(pageFor(), 'how-to-read'));
 
     expect(section).toContain(
-      'In bar lists, the thin vertical line marks a typical two weeks over the last three months.',
+      'In bar lists, the orange vertical line marks a typical two weeks over the last three months.',
     );
   });
 

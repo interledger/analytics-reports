@@ -43,7 +43,7 @@ const listChangeSchema = percentChangeSchema.extend({
   noRecentHistory: z
     .boolean()
     .describe(
-      'Nothing in any block of the last three months, but some in the period. Show "none in prior 3 months", ' +
+      'Nothing in any block of the last three months, but some in the period. Show "none before", ' +
         'never "new": an older item that came back looks the same.',
     ),
 });

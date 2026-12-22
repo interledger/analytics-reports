@@ -1,12 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { formatFigure } from '../src/render/format.js';
 import {
   barGeometry,
   barList,
   listChangeCell,
   typicalKey,
 } from '../src/render/template/barList.js';
-import { html } from '../src/render/template/html.js';
 import type { RankedItem, RankedList } from '../src/report/rankedList.js';
 
 const OPTIONS = {
@@ -145,26 +143,14 @@ describe('barList', () => {
     expect(tableOf([item({ value: 0, sharePercent: null })])).toContain('<td>No data</td>');
   });
 
-  it('adds the extra cell after the change, and stacks the table when asked', () => {
-    const page = { ...item({ label: '/grant/', name: '/grant/' }), entries: 1_200 };
-    const table = barList(
-      { total: 1_000, items: [page] },
-      {
-        ...OPTIONS,
-        pathPrefix: 'topPages',
-        stacked: true,
-        extra: {
-          heading: 'Started here',
-          cell: (row, path) => html`${formatFigure(`${path}.entries`, row.entries)} started here`,
-        },
-      },
-    ).toString();
+  it('stacks the table when asked', () => {
+    const table = barList(list([item({ name: '/grant/' })]), {
+      ...OPTIONS,
+      stacked: true,
+    }).toString();
 
     expect(table).toContain('<table class="bar-list stacked">');
-    expect(table).toContain(
-      '<th scope="col">vs typical</th><th scope="col">Started here</th></tr>',
-    );
-    expect(table).toContain('<td>0.0%</td><td>1,200 started here</td></tr>');
+    expect(table).toContain('<th scope="row">/grant/</th><td class="bar-cell"');
   });
 
   it('says there is no data for an empty list, with no table', () => {
@@ -218,13 +204,13 @@ describe('listChangeCell', () => {
     ).toBe('No baseline');
   });
 
-  it('says None in prior 3 months, not low volume, for an item with no recent history', () => {
+  it('says None before, not low volume, for an item with no recent history', () => {
     const cell = cellOf({
       typical: 0,
       change: { percentChange: null, lowVolume: true, noRecentHistory: true },
     });
 
-    expect(cell).toBe('None in prior 3 months');
+    expect(cell).toBe('None before');
   });
 
   it('says Low volume for a low-volume change', () => {
