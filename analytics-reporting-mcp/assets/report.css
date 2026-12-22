@@ -187,6 +187,11 @@ section {
   color: var(--muted);
 }
 
+/* Never split a change from its arrow: wrap only between the two parts. */
+.tile .context-part {
+  white-space: nowrap;
+}
+
 .badge {
   display: inline-block;
   margin: 0 4pt 4pt 0;

@@ -293,16 +293,23 @@ describe('reportPage', () => {
   });
 
   it('shows the previous two weeks and last year on each tile, as context', () => {
-    const tile = elementWithClass(pageFor(), 'tile-visitors', 'div');
+    // Different from the previous two weeks (+30.0%), so a swap would show.
+    // Each part is one unbreakable span: the line wraps only between them.
+    const data = structuredClone(flagged);
+    data.traffic.changes.visitors.lastYear = {
+      ...data.traffic.changes.visitors.lastYear,
+      percentChange: -12.5,
+    };
+    const tile = elementWithClass(pageFor({ data }), 'tile-visitors', 'div');
 
     expect(elementWithClass(tile, 'context', 'p')).toBe(
       '<p class="context">' +
-        '<span aria-hidden="true">Prev 2 wks</span>' +
+        '<span class="context-part"><span aria-hidden="true">Prev 2 wks</span>' +
         '<span class="visually-hidden">Previous two weeks:</span> ' +
-        '<span aria-hidden="true">▲</span> +30.0% · ' +
-        '<span aria-hidden="true">Last year</span>' +
+        '<span aria-hidden="true">▲</span> +30.0%</span> · ' +
+        '<span class="context-part"><span aria-hidden="true">Last year</span>' +
         '<span class="visually-hidden">Same two weeks last year:</span> ' +
-        '<span aria-hidden="true">▲</span> +30.0%</p>',
+        '<span aria-hidden="true">▼</span> −12.5%</span></p>',
     );
   });
 

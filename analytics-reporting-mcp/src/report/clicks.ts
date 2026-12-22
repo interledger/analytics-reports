@@ -1,4 +1,4 @@
-// Section 5: clicks out to other sites, by destination and by the section of
+// Clicks out to other sites, by destination and by the section of
 // the page they came from, and three conversion steps as rates. Every count
 // is an event, so blocks before the site tracked events give no baseline.
 //

@@ -145,7 +145,7 @@ function contextPart(data: ReportData, metric: TrafficMetric, context: TileConte
   const change = hasNoData(data, comparison)
     ? html`no data`
     : changeLine(metric, comparison, data.traffic.changes[metric][comparison]);
-  return html`<span aria-hidden="true">${label}</span><span class="visually-hidden">${spoken}</span> ${change}`;
+  return html`<span class="context-part"><span aria-hidden="true">${label}</span><span class="visually-hidden">${spoken}</span> ${change}</span>`;
 }
 
 function anomalies(data: ReportData, sections: ResolvedSections): SafeHtml {

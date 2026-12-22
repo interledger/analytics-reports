@@ -97,20 +97,34 @@ describe('checkSections', () => {
     });
   });
 
-  it('resolves a placeholder to the clicks outside the top destinations and sections', () => {
+  it('resolves a placeholder to the clicks outside the top destinations and sections, and their share', async () => {
+    // Six destinations and sections: the sixth, 5 of 500 clicks, is outside the top 5.
+    const rows = [300, 100, 50, 30, 15, 5].map((count, index) => ({
+      label: `bucket_${String(index)}`,
+      count,
+    }));
+    const withClicks = await exampleReportData(
+      fakeUmami({ stats: fetchStats, eventValues: () => Promise.resolve(rows) }),
+    );
+
     const result = checkSections(
       withFirstBullet(
-        '{{clicks.destinations.other.value}} and {{clicks.bySection.other.value}} clicks elsewhere.',
+        '{{clicks.destinations.other.value}} clicks, {{clicks.destinations.other.sharePercent}}; ' +
+          '{{clicks.bySection.other.value}} clicks, {{clicks.bySection.other.sharePercent}}.',
       ),
-      data,
+      withClicks,
       context,
     );
 
     expect(result.ok && result.sections.summary[0]).toEqual([
-      { path: 'clicks.destinations.other.value', figure: '0' },
-      { text: ' and ' },
-      { path: 'clicks.bySection.other.value', figure: '0' },
-      { text: ' clicks elsewhere.' },
+      { path: 'clicks.destinations.other.value', figure: '5' },
+      { text: ' clicks, ' },
+      { path: 'clicks.destinations.other.sharePercent', figure: '1.0%' },
+      { text: '; ' },
+      { path: 'clicks.bySection.other.value', figure: '5' },
+      { text: ' clicks, ' },
+      { path: 'clicks.bySection.other.sharePercent', figure: '1.0%' },
+      { text: '.' },
     ]);
   });
 
