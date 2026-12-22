@@ -37,27 +37,33 @@ ${clicksPie(bySection, {
   pathPrefix: 'clicks.bySection',
   otherName: 'All other sections',
 })}
-${ratesTable(rates)}
+${rateTiles(rates)}
 <p class="clicks-note">Submit clicks are not completed signups: the site doesn't yet record a successful newsletter signup or contact message.</p>
 </section>`;
 }
 
-function ratesTable(rates: ClicksSection['rates']): SafeHtml {
-  return html`<table class="comparison ranked-list rates">
-<caption>Share of visitors who took each step, ${LIST_COMPARISON}</caption>
-<thead><tr><th scope="col">Step</th><th scope="col">Clicked</th><th scope="col">Page visitors</th><th scope="col">Rate (clicked ÷ page visitors)</th><th scope="col">Typical rate</th><th scope="col">Change (pts)</th></tr></thead>
-<tbody>${STEPS.map(({ step, label }) => rateRow(rates[step], `clicks.rates.${step}`, label))}</tbody>
-</table>`;
+// One tile per step, like the key figures. A hidden lead names the measure,
+// which the tiles' headings leave out.
+function rateTiles(rates: ClicksSection['rates']): SafeHtml {
+  return html`<p class="visually-hidden">Share of visitors who took each step, ${LIST_COMPARISON}</p>
+<div class="tiles rate-tiles">${STEPS.map(({ step, label }) => rateTile(rates[step], step, label))}</div>`;
 }
 
-function rateRow(rate: Rate, path: string, label: string): SafeHtml {
+function rateTile(rate: Rate, step: RateStep, label: string): SafeHtml {
+  const path = `clicks.rates.${step}`;
   const ratePercent =
     rate.ratePercent === null ? 'No data' : formatFigure(`${path}.ratePercent`, rate.ratePercent);
   const typical =
     rate.typicalRatePercent === null
-      ? 'No baseline'
+      ? 'no baseline'
       : formatFigure(`${path}.typicalRatePercent`, rate.typicalRatePercent);
-  return html`<tr><th scope="row">${label}</th><td>${formatFigure(`${path}.clickers`, rate.clickers)}</td><td>${formatFigure(`${path}.visitors`, rate.visitors)}</td><td>${ratePercent}</td><td>${typical}</td><td>${rateChangeCell(rate, path)}</td></tr>`;
+  return html`<div class="tile rate-${step}">
+<h3>${label}</h3>
+<p class="value">${ratePercent}</p>
+${rate.change.lowVolume && html`<p class="badge low-volume">Low volume</p>`}
+<p class="changes">${rateChangeCell(rate, path)} vs typical (${typical})</p>
+<p class="context">${formatFigure(`${path}.clickers`, rate.clickers)} of ${formatFigure(`${path}.visitors`, rate.visitors)} page visitors clicked</p>
+</div>`;
 }
 
 // The first that applies: low volume, no rate, no baseline, else the signed

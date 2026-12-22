@@ -281,35 +281,16 @@ section {
 
 /* Tables */
 
-.comparison,
 .bar-list {
   width: 100%;
   border-collapse: collapse;
   font-size: 9pt;
 }
 
-.comparison caption,
 .bar-list caption {
   margin-bottom: 4pt;
   color: var(--muted);
   text-align: left;
-}
-
-.comparison th,
-.comparison td {
-  padding: 4pt 6pt;
-  border-bottom: 0.75pt solid var(--rule);
-  text-align: right;
-}
-
-.comparison th[scope='row'],
-.comparison thead th:first-child {
-  text-align: left;
-}
-
-.comparison thead th {
-  color: var(--heading);
-  border-bottom: 1.5pt solid var(--heading);
 }
 
 /* A list section may break between its lists, never inside one. */
@@ -318,16 +299,17 @@ section.lists {
   break-inside: auto;
 }
 
-.bar-list,
-.ranked-list {
+.bar-list {
   break-inside: avoid;
 }
 
 .bar-list + .bar-list,
 .bar-list + .list-empty,
 .list-empty + .bar-list,
-.pie-block + .ranked-list,
-.list-empty + .ranked-list {
+.pie-block + .pie-block,
+.pie-block + .list-empty,
+.list-empty + .pie-block,
+.rate-tiles {
   margin-top: 10pt;
 }
 
@@ -470,12 +452,6 @@ section.lists {
   break-inside: avoid;
 }
 
-.pie-block + .pie-block,
-.pie-block + .list-empty,
-.list-empty + .pie-block {
-  margin-top: 10pt;
-}
-
 .pie {
   flex: none;
   width: 45mm;
@@ -592,11 +568,6 @@ section.lists {
   height: 8pt;
   border-radius: 1.5pt;
   background: var(--slice);
-}
-
-/* The rate table's step names stay on one line. */
-.rates th[scope='row'] {
-  white-space: nowrap;
 }
 
 .clicks-note {
