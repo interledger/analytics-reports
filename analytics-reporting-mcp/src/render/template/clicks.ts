@@ -62,15 +62,14 @@ ${rate.change.lowVolume && html`<p class="badge low-volume">Low volume</p>`}
 </div>`;
 }
 
+// Without a typical rate, only "No baseline": there is nothing to compare.
 // On low volume, only the typical rate: the badge already says low volume,
 // and the tile gives no change.
 function changesLine(rate: Rate, path: string): SafeHtml {
-  const typical =
-    rate.typicalRatePercent === null
-      ? null
-      : formatFigure(`${path}.typicalRatePercent`, rate.typicalRatePercent);
-  if (rate.change.lowVolume) return typical === null ? html`No baseline` : html`Typical ${typical}`;
-  return html`${rateChange(rate, path)} vs typical (${typical ?? 'no baseline'})`;
+  if (rate.typicalRatePercent === null) return html`No baseline`;
+  const typical = formatFigure(`${path}.typicalRatePercent`, rate.typicalRatePercent);
+  if (rate.change.lowVolume) return html`Typical ${typical}`;
+  return html`${rateChange(rate, path)} vs typical (${typical})`;
 }
 
 // The first that applies: no rate, no baseline, else the signed change in

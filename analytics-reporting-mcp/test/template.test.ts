@@ -522,6 +522,21 @@ describe('reportPage', () => {
     expect(contact.match(/Low volume/g)).toHaveLength(1);
   });
 
+  it('says only no baseline on a tile with no typical rate, even with enough visitors', () => {
+    const contact = {
+      ...CLICKS.rates.contact,
+      visitors: 400,
+      clickers: 30,
+      change: { pointChange: null, lowVolume: false },
+    };
+    const clicks = { ...CLICKS, rates: { ...CLICKS.rates, contact } };
+    const section = elementWithClass(pageFor({ data: { ...flagged, clicks } }), 'clicks');
+    const tile = elementWithClass(section, 'rate-contact', 'div');
+
+    expect(tile).toContain('<p class="changes">No baseline</p>');
+    expect(tile).not.toContain('Low volume');
+  });
+
   it('says submit clicks are not signups, and says signups nowhere else', () => {
     const page = pageFor({ data: { ...flagged, clicks: CLICKS } });
     const note = elementWithClass(page, 'clicks-note', 'p');
