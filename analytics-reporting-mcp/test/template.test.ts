@@ -69,6 +69,7 @@ const CLICKS: ReportData['clicks'] = {
         change: { percentChange: 26.4, lowVolume: false, noRecentHistory: false },
       },
     ],
+    other: { value: 284, sharePercent: 47.3 },
   },
   bySection: {
     total: 600,
@@ -82,6 +83,7 @@ const CLICKS: ReportData['clicks'] = {
         change: { percentChange: null, lowVolume: false, noRecentHistory: false },
       },
     ],
+    other: { value: 377, sharePercent: 62.8 },
   },
   rates: {
     grant: {

@@ -107,6 +107,11 @@ table, so don't repeat them.
 - A click destination is a group of sites, not one page: "Other sites"
   is every site the analytics don't name. A page section is the first part
   of the path, such as `grant` or `blog`, English and Spanish together.
+- `clicks.destinations.other` and `clicks.bySection.other` are the clicks
+  outside the top items: a `value` and a `sharePercent`, with no typical,
+  so give no change for them. Readers see them as "All other destinations"
+  and "All other sections": use those names, never "Other sites", which is
+  one destination.
 
 ## How to read the rates
 

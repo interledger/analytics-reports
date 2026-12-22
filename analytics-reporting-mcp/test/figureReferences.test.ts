@@ -97,6 +97,23 @@ describe('checkSections', () => {
     });
   });
 
+  it('resolves a placeholder to the clicks outside the top destinations and sections', () => {
+    const result = checkSections(
+      withFirstBullet(
+        '{{clicks.destinations.other.value}} and {{clicks.bySection.other.value}} clicks elsewhere.',
+      ),
+      data,
+      context,
+    );
+
+    expect(result.ok && result.sections.summary[0]).toEqual([
+      { path: 'clicks.destinations.other.value', figure: '0' },
+      { text: ' and ' },
+      { path: 'clicks.bySection.other.value', figure: '0' },
+      { text: ' clicks elsewhere.' },
+    ]);
+  });
+
   it('rejects a placeholder whose path is not in the data, naming the path', () => {
     const problems = problemsOf(withFirstBullet('Visitors rose {{traffic.changes.vistors}}.'));
 

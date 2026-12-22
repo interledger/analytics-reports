@@ -10,6 +10,7 @@ import type { EventValueRow, EventValuesQuery } from '../umami/eventData.js';
 import type { UmamiFilters } from '../umami/filters.js';
 import type { UmamiReader } from '../umami/reader.js';
 import { collectAcrossBlocks } from './acrossBlocks.js';
+import { PERCENT, roundToTenth } from './change.js';
 import {
   buildRankedList,
   rankedListSchema,
@@ -100,12 +101,29 @@ export const RATE_DEFINITIONS: {
   },
 };
 
+const remainderSchema = z
+  .object({
+    value: z.number().describe('total − the sum of the top items. Never negative.'),
+    sharePercent: z
+      .number()
+      .nullable()
+      .describe('value ÷ total × 100, 1 decimal. Null when the total is 0.'),
+  })
+  .describe(
+    'The clicks outside the top items. Readers see it as "All other destinations" (destinations) ' +
+      'or "All other sections" (bySection): cite it by that name.',
+  );
+
+const clicksListSchema = rankedListSchema.extend({ other: remainderSchema });
+
+export type ClicksList = z.infer<typeof clicksListSchema>;
+
 export const clicksSectionSchema = z.object({
-  destinations: rankedListSchema.describe(
+  destinations: clicksListSchema.describe(
     "Top destinations of clicks out to other sites, by clicks (events). Destinations are the site's buckets " +
       '(Submittable, GitHub, …); "Other sites" is every domain without one. total is all clicks out.',
   ),
-  bySection: rankedListSchema.describe(
+  bySection: clicksListSchema.describe(
     'Clicks out to other sites by the section of the page they came from (the first path segment, ' +
       'such as grant or blog; English and Spanish together). total is all clicks out.',
   ),
@@ -165,16 +183,26 @@ async function collectClicksList(
   propertyName: string,
   options: ClicksOptions,
   nameOf: (label: string) => string,
-): Promise<RankedList> {
+): Promise<ClicksList> {
   const query: EventValuesQuery = { propertyName, filters: EXTERNAL_CLICKS };
   const fetchRows = async (window: DateWindow) =>
     clicksOf(await umami.eventValues(websiteId, windowTimeRange(window), query));
   const rows = await collectAcrossBlocks(windows, fetchRows, options.eventsTrackedSince);
-  return buildRankedList(rows.period.rows, rows.blocks, {
-    limit: CLICKS_LIMIT,
-    lowVolumeThreshold: options.lowVolumeThreshold,
-    nameOf,
-  });
+  return withRemainder(
+    buildRankedList(rows.period.rows, rows.blocks, {
+      limit: CLICKS_LIMIT,
+      lowVolumeThreshold: options.lowVolumeThreshold,
+      nameOf,
+    }),
+  );
+}
+
+/** The list with `other`: the clicks outside its top items, never negative. */
+export function withRemainder(list: RankedList): ClicksList {
+  const itemsSum = list.items.reduce((sum, item) => sum + item.value, 0);
+  const value = Math.max(0, list.total - itemsSum);
+  const sharePercent = list.total === 0 ? null : roundToTenth((value / list.total) * PERCENT);
+  return { ...list, other: { value, sharePercent } };
 }
 
 function clicksOf(rows: readonly EventValueRow[]): BlockRows {
