@@ -237,7 +237,12 @@ section {
   border: 0.75pt solid var(--muted);
 }
 
-/* Unusual changes */
+/* Unusual changes: may break between changes, never inside one. The
+   heading stays with the first. */
+
+section.anomalies {
+  break-inside: auto;
+}
 
 .anomaly {
   margin-bottom: 8pt;
@@ -293,7 +298,8 @@ section {
   text-align: left;
 }
 
-/* A list section may break between its lists, never inside one. */
+/* A list section may break between its lists, never inside one. The key
+   stays with the last list. */
 
 section.lists {
   break-inside: auto;
@@ -301,6 +307,25 @@ section.lists {
 
 .bar-list {
   break-inside: avoid;
+}
+
+.bar-key {
+  break-before: avoid;
+}
+
+/* Top pages is one long list: it may break between rows, so a page doesn't
+   end in a gap. Its heading, caption and first row stay together. */
+.top-pages .bar-list {
+  break-inside: auto;
+}
+
+.top-pages tbody tr {
+  break-inside: avoid;
+}
+
+.top-pages thead,
+.top-pages tbody {
+  break-before: avoid;
 }
 
 .rate-tiles {
@@ -401,20 +426,21 @@ section.lists {
 }
 
 /* Stacked: each name on its own line above its bar, across the whole
-   width. Rows share one grid, so the figures line up from row to row. */
+   width. The rows share one grid, so the figures line up from row to row.
+   The caption and the rows are blocks, not grid items: Chrome keeps
+   break-before: avoid between blocks, not between grid rows. */
 
-.stacked {
+.stacked,
+.stacked caption,
+.stacked thead {
+  display: block;
+}
+
+.stacked tbody {
   display: grid;
   grid-template-columns: 1fr repeat(3, auto);
 }
 
-.stacked caption {
-  display: block;
-  grid-column: 1 / -1;
-}
-
-.stacked thead,
-.stacked tbody,
 .stacked tr {
   display: grid;
   grid-column: 1 / -1;
