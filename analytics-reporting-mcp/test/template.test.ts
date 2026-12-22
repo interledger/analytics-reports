@@ -455,53 +455,86 @@ describe('reportPage', () => {
     expect(section.match(/class="bar-key"/g)).toHaveLength(1);
   });
 
-  it('shows clicks out as two bar lists, by destination and by page section', () => {
+  it('shows clicks out as two pies, by destination and by page section', () => {
     const section = elementWithClass(pageFor({ data: { ...flagged, clicks: CLICKS } }), 'clicks');
 
+    expect(section.match(/<svg class="pie"/g)).toHaveLength(2);
+    expect(section).toContain(
+      '<title id="clicks-destinations-pie-title">Clicks out by destination</title>',
+    );
+    expect(section).toContain(
+      '<title id="clicks-bySection-pie-title">Clicks out by page section</title>',
+    );
     expect(section).toContain(
       '<caption>Top destinations of clicks out to other sites, against a typical two weeks over the last three months</caption>',
     );
     expect(section).toContain(
       '<caption>Clicks out to other sites by page section, against a typical two weeks over the last three months</caption>',
     );
-    expect(section.match(/<table class="bar-list">/g)).toHaveLength(2);
-    expect(section).toContain(
-      '<thead><tr><th scope="col">Destination</th><th scope="col" aria-hidden="true"></th>' +
-        '<th scope="col">Clicks</th>',
-    );
-    expect(section).toMatch(
-      /<th scope="row">Other sites<\/th><td class="bar-cell"[^]*?<\/td><td>316<\/td><td>52\.7%<\/td>/,
-    );
-    expect(section).toMatch(
-      /<th scope="row">grant<\/th><td class="bar-cell"[^]*?<\/td><td>223<\/td><td>37\.2%<\/td><td>No baseline<\/td>/,
-    );
-    expect(section.match(/class="bar-key"/g)).toHaveLength(1);
+    expect(section).toContain('<th scope="col">Destination</th>');
+    expect(section).toContain('<th scope="col">Section</th>');
+    expect(section).toContain('<th scope="row">Other sites</th><td>316</td><td><span');
+    expect(section).toContain('<th scope="row">All other destinations</th><td>284</td><td><span');
+    expect(section).toContain('<th scope="row">grant</th><td>223</td><td>No baseline</td>');
+    expect(section).toContain('<th scope="row">All other sections</th><td>377</td><td><span');
+    expect(section).not.toContain('<th scope="col">Share</th>');
+    expect(section).not.toContain('bar-list');
+    expect(section).not.toContain('bar-key');
   });
 
-  it('shows each conversion step as a rate of page visitors, with its typical and change in points', () => {
+  it('shows each conversion step as a tile: rate, change in points, typical and counts', () => {
     const section = elementWithClass(pageFor({ data: { ...flagged, clicks: CLICKS } }), 'clicks');
-    const table = elementWithClass(section, 'rates', 'table');
+    const tiles = elementWithClass(section, 'rate-tiles', 'div');
+    const grant = textOf(elementWithClass(section, 'rate-grant', 'div'));
+    const newsletter = elementWithClass(section, 'rate-newsletter', 'div');
+    const contact = elementWithClass(section, 'rate-contact', 'div');
 
-    expect(table).toContain(
-      '<caption>Share of visitors who took each step, against a typical two weeks over the last three months</caption>',
+    expect(section).toContain(
+      '<p class="visually-hidden">Share of visitors who took each step, ' +
+        'against a typical two weeks over the last three months</p>',
     );
-    expect(table).toContain(
-      '<thead><tr><th scope="col">Step</th><th scope="col">Clicked</th><th scope="col">Page visitors</th>' +
-        '<th scope="col">Rate (clicked ÷ page visitors)</th><th scope="col">Typical rate</th>' +
-        '<th scope="col">Change (pts)</th></tr></thead>',
-    );
-    expect(table).toContain(
-      '<tr><th scope="row">Grant pages → Submittable</th><td>26</td><td>200</td><td>13.0%</td>' +
-        '<td>11.8%</td><td><span aria-hidden="true">▲</span> +1.2 pts</td></tr>',
-    );
-    expect(table).toContain(
-      '<tr><th scope="row">Newsletter page: submit clicks</th><td>0</td><td>0</td><td>No data</td>' +
-        '<td>4.5%</td><td>Low volume</td></tr>',
-    );
-    expect(table).toContain(
-      '<tr><th scope="row">Contact page: submit clicks</th><td>3</td><td>40</td><td>7.5%</td>' +
-        '<td>No baseline</td><td>Low volume</td></tr>',
-    );
+    expect(tiles).toContain('<div class="tiles rate-tiles">');
+    expect(section).not.toContain('<table class="comparison ranked-list rates">');
+
+    expect(grant).toContain('Grant pages → Submittable');
+    expect(grant).toContain('13.0%');
+    expect(grant).toContain('▲ +1.2 pts vs typical (11.8%)');
+    expect(grant).toContain('26 of 200 page visitors clicked');
+    expect(grant).not.toContain('Low volume');
+
+    expect(newsletter).toContain('<h3>Newsletter page: submit clicks</h3>');
+    expect(newsletter).toContain('<p class="value">No data</p>');
+    expect(newsletter).toContain('<p class="badge low-volume">Low volume</p>');
+    expect(textOf(newsletter)).toContain('0 of 0 page visitors clicked');
+
+    expect(contact).toContain('<p class="value">7.5%</p>');
+    expect(contact).toContain('<p class="badge low-volume">Low volume</p>');
+  });
+
+  it('gives only the typical rate on a low-volume tile, leaving low volume to the badge', () => {
+    const section = elementWithClass(pageFor({ data: { ...flagged, clicks: CLICKS } }), 'clicks');
+    const newsletter = elementWithClass(section, 'rate-newsletter', 'div');
+    const contact = elementWithClass(section, 'rate-contact', 'div');
+
+    expect(newsletter).toContain('<p class="changes">Typical 4.5%</p>');
+    expect(contact).toContain('<p class="changes">No baseline</p>');
+    expect(newsletter.match(/Low volume/g)).toHaveLength(1);
+    expect(contact.match(/Low volume/g)).toHaveLength(1);
+  });
+
+  it('says only no baseline on a tile with no typical rate, even with enough visitors', () => {
+    const contact = {
+      ...CLICKS.rates.contact,
+      visitors: 400,
+      clickers: 30,
+      change: { pointChange: null, lowVolume: false },
+    };
+    const clicks = { ...CLICKS, rates: { ...CLICKS.rates, contact } };
+    const section = elementWithClass(pageFor({ data: { ...flagged, clicks } }), 'clicks');
+    const tile = elementWithClass(section, 'rate-contact', 'div');
+
+    expect(tile).toContain('<p class="changes">No baseline</p>');
+    expect(tile).not.toContain('Low volume');
   });
 
   it('says submit clicks are not signups, and says signups nowhere else', () => {
@@ -519,7 +552,8 @@ describe('reportPage', () => {
     const section = elementWithClass(pageFor(), 'clicks');
 
     expect(textOf(section).match(/No data for this period/g)).toHaveLength(2);
-    expect(section).toContain('<table class="comparison ranked-list rates">');
+    expect(section).not.toContain('<svg class="pie"');
+    expect(section.match(/<div class="tile rate-/g)).toHaveLength(3);
   });
 
   it('says there is no data when no page was viewed', () => {
