@@ -27,6 +27,8 @@
 :root {
   /* interledger.org brand tokens */
   --color-ocean-100: #003e56;
+  --color-ocean-150: #022836;
+  --color-deep-teal-100: #09967e;
   --color-tangerine-150: #dd6a02;
   --color-ice-mint-50: #f3fffc;
   --color-ice-indigo-50: #f2f3ff;
@@ -44,9 +46,11 @@
      white. */
   --bar: var(--color-ocean-100);
   --bar-period: var(--color-tangerine-150);
-  /* The typical tick on bar lists: orange, so it stands out on and off the
-     dark bar (3:1 against both, and against white). */
-  --typical-mark: var(--color-tangerine-150);
+  /* Bar lists: this period's bar in teal, its typical as a dark tick. Not
+     the chart's colors, whose past/period meaning they would flip. The bar
+     keeps 3.7:1 on white; the tick 4.2:1 on the bar and 15.5:1 on white. */
+  --list-bar: var(--color-deep-teal-100);
+  --typical-mark: var(--color-ocean-150);
   --tile: var(--color-ice-mint-50);
   --callout: var(--color-ice-indigo-50);
 }
@@ -355,10 +359,12 @@ section.lists {
   padding-left: 12pt;
 }
 
-.bar {
+/* Scoped: the chart's SVG bars share the class, and a CSS height would
+   resize them. */
+.bar-cell .bar {
   display: block;
   height: 8pt;
-  background: var(--bar);
+  background: var(--list-bar);
   border-radius: 0 2pt 2pt 0;
 }
 

@@ -569,7 +569,7 @@ describe('reportPage', () => {
     const section = textOf(elementWithClass(pageFor(), 'how-to-read'));
 
     expect(section).toContain(
-      'In bar lists, the orange vertical line marks a typical two weeks over the last three months.',
+      'In bar lists, the short dark line marks a typical two weeks over the last three months.',
     );
   });
 
