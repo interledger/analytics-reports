@@ -118,7 +118,7 @@ h1 {
 }
 
 h2 {
-  margin: 18pt 0 6pt;
+  margin: 26pt 0 6pt;
   font-size: 14pt;
 }
 
@@ -303,14 +303,22 @@ section.lists {
   break-inside: avoid;
 }
 
-.bar-list + .bar-list,
-.bar-list + .list-empty,
-.list-empty + .bar-list,
-.pie-block + .pie-block,
-.pie-block + .list-empty,
-.list-empty + .pie-block,
 .rate-tiles {
   margin-top: 10pt;
+}
+
+/* Room between the lists of a section, such as channels and referrers. */
+.bar-list + .bar-list,
+.bar-list + .list-empty,
+.list-empty + .bar-list {
+  margin-top: 18pt;
+}
+
+/* More room between pies: each pie's side labels can reach past its top. */
+.pie-block + .pie-block,
+.pie-block + .list-empty,
+.list-empty + .pie-block {
+  margin-top: 20pt;
 }
 
 .list-empty {
@@ -589,6 +597,11 @@ section.lists {
   height: 8pt;
   border-radius: 1.5pt;
   background: var(--slice);
+}
+
+/* The note explains the rate tiles: never on a page of its own. */
+.rate-tiles {
+  break-after: avoid;
 }
 
 .clicks-note {
