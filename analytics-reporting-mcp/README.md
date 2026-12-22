@@ -89,11 +89,10 @@ The page is HTML built by typed functions ([`src/render/template/`](src/render/t
 
 - a header with the logo, the title, the site's name and the period
 - the summary
-- a tile per metric: each change with ▲/▼ **and** its sign, and a *Low volume* or *Unusual change* badge
+- a tile per metric: the change against the 3- and 6-month typical two weeks, each with ▲/▼ **and** its sign, and a *Low volume* or *Unusual change* badge. A smaller line under them gives the change against the previous two weeks and the same two weeks last year, for context, never flagged (*no data* for last year when Umami has none)
 - the unusual changes, each with a *Based on* line naming its `contextPaths`
 - a chart of visitors per two weeks
-- a comparison table against the 3- and 6-month typical two weeks, the previous two weeks and the same two weeks last year (*No data* for last year when Umami has none)
-- the sources, top pages (with entries and exits), clicks out and audience tables. Each list shows its share and change, or *No baseline*, *None in prior 3 months* or *Low volume* instead of a change. An empty list says *No data for this period.*
+- the top pages (with entries and exits), sources, audience and clicks out tables, in that order. Each list shows its share and change, or *No baseline*, *None in prior 3 months* or *Low volume* instead of a change. An empty list says *No data for this period.*
 - in the clicks out section, a table of conversion rates (clicked ÷ page visitors, with the change in points) and a note that submit clicks are not signups
 - the traffic note
 - a fixed *How to read this report* text: the flagging rule with the site's thresholds, the low-volume rule, and how to read lists and rates
