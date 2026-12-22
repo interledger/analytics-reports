@@ -1,4 +1,4 @@
-// Section 3: where visitors came from, by visits: channels as Umami groups
+// Where visitors came from, by visits: channels as Umami groups
 // them, referring websites and UTM campaigns, each against a typical two
 // weeks over the last three months.
 

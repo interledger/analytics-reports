@@ -1,4 +1,4 @@
-// Section 4: the most viewed pages, as raw paths in plain text (the PDF links
+// The most viewed pages, as raw paths in plain text (the PDF links
 // nowhere), with the visits that started and ended on each.
 
 import type { ReportData } from '../../report/reportData.js';

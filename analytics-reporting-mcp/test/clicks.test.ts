@@ -4,7 +4,9 @@ import {
   collectClicks,
   EXTERNAL_NAMES,
   RATE_DEFINITIONS,
+  withRemainder,
 } from '../src/report/clicks.js';
+import type { RankedItem, RankedList } from '../src/report/rankedList.js';
 import { listWindows, reportWindows, type TimeRange } from '../src/report/windows.js';
 import type { EventValueRow, EventValuesQuery } from '../src/umami/eventData.js';
 import type { UmamiFilters } from '../src/umami/filters.js';
@@ -94,6 +96,7 @@ describe('collectClicks', () => {
       typical: 316,
       change: { percentChange: 0, lowVolume: false, noRecentHistory: false },
     });
+    expect(list.other).toEqual({ value: 20, sharePercent: 2.7 });
   });
 
   it('keeps the bucket of a destination it has no name for', async () => {
@@ -232,6 +235,43 @@ describe('collectClicks', () => {
     const umami = fakeUmami({ eventValues: () => Promise.reject(failure) });
 
     await expect(collectClicks(umami, WEBSITE_ID, WINDOWS, OPTIONS)).rejects.toBe(failure);
+  });
+});
+
+// A list of the given total with one item per value; only the values count here.
+function listOf(total: number, values: readonly number[]): RankedList {
+  const items = values.map((value, index): RankedItem => ({
+    label: `item_${String(index)}`,
+    name: `Item ${String(index)}`,
+    value,
+    sharePercent: null,
+    typical: null,
+    change: { percentChange: null, lowVolume: false, noRecentHistory: false },
+  }));
+  return { total, items };
+}
+
+describe('withRemainder', () => {
+  it('gives the clicks outside the top items as other, with their share', () => {
+    expect(withRemainder(listOf(600, [316, 223])).other).toEqual({ value: 61, sharePercent: 10.2 });
+  });
+
+  it('gives other 0 when the items are every click', () => {
+    expect(withRemainder(listOf(539, [316, 223])).other).toEqual({ value: 0, sharePercent: 0 });
+  });
+
+  it('never gives a negative other', () => {
+    expect(withRemainder(listOf(500, [316, 223])).other.value).toBe(0);
+  });
+
+  it('gives other no share when there were no clicks', () => {
+    expect(withRemainder(listOf(0, [])).other).toEqual({ value: 0, sharePercent: null });
+  });
+
+  it('keeps the total and items as they are', () => {
+    const list = listOf(600, [316, 223]);
+
+    expect(withRemainder(list)).toMatchObject(list);
   });
 });
 

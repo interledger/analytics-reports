@@ -1,4 +1,4 @@
-// Section 6: top countries and browser languages, by visits.
+// Top countries and browser languages, by visits.
 
 import type { ReportData } from '../../report/reportData.js';
 import { html, type SafeHtml } from './html.js';

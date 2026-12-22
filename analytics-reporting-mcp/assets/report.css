@@ -180,6 +180,18 @@ section {
   font-size: 9pt;
 }
 
+/* Previous two weeks and last year: context, smaller and muted. */
+.tile .context {
+  margin: 2pt 0 0;
+  font-size: 8pt;
+  color: var(--muted);
+}
+
+/* Never split a change from its arrow: wrap only between the two parts. */
+.tile .context-part {
+  white-space: nowrap;
+}
+
 .badge {
   display: inline-block;
   margin: 0 4pt 4pt 0;
@@ -242,7 +254,7 @@ section {
   font-weight: 600;
 }
 
-/* Comparison table */
+/* Tables */
 
 .comparison {
   width: 100%;
@@ -273,17 +285,7 @@ section {
   border-bottom: 1.5pt solid var(--heading);
 }
 
-/* The traffic table has ten columns: narrower cells, metric names on one line. */
-.comparison-section .comparison th,
-.comparison-section .comparison td {
-  padding: 4pt 4pt;
-}
-
-.comparison-section .comparison th[scope='row'] {
-  white-space: nowrap;
-}
-
-/* Ranked lists: comparison table styles, one table after another. Long
+/* Ranked lists: the table styles above, one table after another. Long
    labels (page paths) wrap rather than widen the table; headings don't.
    A list section may break between its tables, never inside one. */
 
@@ -336,6 +338,7 @@ section.lists {
   padding: 8pt 10pt;
   background: var(--callout);
   border-radius: 4pt;
+  font-size: 8.5pt;
 }
 
 /* Long enough to leave a gap if moved whole: breaks between paragraphs. */
@@ -347,9 +350,10 @@ section.how-to-read {
   break-inside: avoid;
 }
 
-/* The box's padding already spaces its heading. */
+/* The box's padding already spaces its heading; scaled to the smaller text. */
 .how-to-read h2 {
   margin-top: 0;
+  font-size: 11pt;
 }
 
 .how-to-read > :last-child,

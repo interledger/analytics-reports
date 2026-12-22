@@ -69,6 +69,7 @@ const CLICKS: ReportData['clicks'] = {
         change: { percentChange: 26.4, lowVolume: false, noRecentHistory: false },
       },
     ],
+    other: { value: 284, sharePercent: 47.3 },
   },
   bySection: {
     total: 600,
@@ -82,6 +83,7 @@ const CLICKS: ReportData['clicks'] = {
         change: { percentChange: null, lowVolume: false, noRecentHistory: false },
       },
     ],
+    other: { value: 377, sharePercent: 62.8 },
   },
   rates: {
     grant: {
@@ -207,11 +209,10 @@ describe('reportPage', () => {
       '2 Key figures',
       '2 Unusual changes',
       '2 Visitors over six months',
-      '2 Comparison with a typical two weeks',
-      '2 Where visitors came from',
       '2 Top pages',
-      '2 Clicks out and conversions',
+      '2 Where visitors came from',
       '2 Audience',
+      '2 Clicks out and conversions',
       '2 About the figures',
       '2 How to read this report',
     ]);
@@ -291,65 +292,28 @@ describe('reportPage', () => {
     expect(pageFor()).toContain('<title id="visitors-chart-title">');
   });
 
-  it('compares every metric in a table with header cells scoped to columns and rows', () => {
-    const table = elementWithClass(pageFor(), 'comparison', 'table');
+  it('shows the previous two weeks and last year on each tile, as context', () => {
+    // Different from the previous two weeks (+30.0%), so a swap would show.
+    // Each part is one unbreakable span: the line wraps only between them.
+    const data = structuredClone(flagged);
+    data.traffic.changes.visitors.lastYear = {
+      ...data.traffic.changes.visitors.lastYear,
+      percentChange: -12.5,
+    };
+    const tile = elementWithClass(pageFor({ data }), 'tile-visitors', 'div');
 
-    expect(
-      [...table.matchAll(/<th scope="col">(.*?)<\/th>/g)].map(([, name]) => textOf(name ?? '')),
-    ).toEqual([
-      'Metric',
-      'This period',
-      'Typical, three months',
-      'Change against the three-month typical',
-      'Typical, six months',
-      'Change against the six-month typical',
-      'Previous two weeks',
-      'Change against the previous two weeks',
-      'Same two weeks last year',
-      'Change against the same two weeks last year',
-    ]);
-    expect([...table.matchAll(/<th scope="row">(.*?)<\/th>/g)].map(([, name]) => name)).toEqual([
-      'Visitors',
-      'Visits',
-      'Page views',
-      'Bounce rate',
-      'Visit duration',
-    ]);
-    expect(textOf(table)).toContain(
-      'Visitors 1,300 1,000 +30.0% 1,000 +30.0% 1,000 +30.0% 1,000 +30.0%',
-    );
-    expect(textOf(table)).toContain(
-      'Bounce rate 50.0% 50.0% 0.0 pts 50.0% 0.0 pts 50.0% 0.0 pts 50.0% 0.0 pts',
+    expect(elementWithClass(tile, 'context', 'p')).toBe(
+      '<p class="context">' +
+        '<span class="context-part"><span aria-hidden="true">Prev 2 wks</span>' +
+        '<span class="visually-hidden">Previous two weeks:</span> ' +
+        '<span aria-hidden="true">▲</span> +30.0%</span> · ' +
+        '<span class="context-part"><span aria-hidden="true">Last year</span>' +
+        '<span class="visually-hidden">Same two weeks last year:</span> ' +
+        '<span aria-hidden="true">▼</span> −12.5%</span></p>',
     );
   });
 
-  it('shows each change header as "Change", naming its comparison for screen readers only', () => {
-    const table = elementWithClass(pageFor(), 'comparison', 'table');
-
-    expect(table).toContain(
-      '<th scope="col">Change<span class="visually-hidden"> against the previous two weeks</span></th>',
-    );
-  });
-
-  it('states every comparison in the table caption', () => {
-    const table = elementWithClass(pageFor(), 'comparison', 'table');
-    const caption = /<caption>(.*?)<\/caption>/.exec(table)?.[1];
-
-    expect(caption).toBe(
-      'Each metric in the two weeks against a typical two weeks over the last three and six ' +
-        'months, the previous two weeks and the same two weeks last year',
-    );
-  });
-
-  it('says low volume in the table instead of a change', () => {
-    const table = elementWithClass(pageFor({ data: lowVolume }), 'comparison', 'table');
-
-    expect(textOf(table)).toContain(
-      'Visitors 40 40 Low volume 40 Low volume 40 Low volume 40 Low volume',
-    );
-  });
-
-  it('says no data for last year when Umami has none for it', async () => {
+  it('says no data for last year on the tiles when Umami has none for it', async () => {
     const lastYearStart = Date.UTC(2025, 11, 1);
     const empty = { pageviews: 0, visitors: 0, visits: 0, bounces: 0, totaltimeSeconds: 0 };
     const flaggedStats = periodFetcher({ ...WINDOW_STATS, visitors: 1_300 });
@@ -361,14 +325,34 @@ describe('reportPage', () => {
             : flaggedStats(websiteId, range, filters),
       }),
     );
+    const page = pageFor({ data: noLastYear });
 
-    const table = textOf(elementWithClass(pageFor({ data: noLastYear }), 'comparison', 'table'));
+    for (const [metric, previous] of [
+      ['visitors', 'Previous two weeks: ▲ +30.0%'],
+      ['pageviews', 'Previous two weeks: 0.0%'],
+    ] as const) {
+      const tile = elementWithClass(page, `tile-${metric}`, 'div');
+      const context = textOf(elementWithClass(tile, 'context', 'p'));
+      expect(context).toContain(previous);
+      expect(context).toContain('Same two weeks last year: no data');
+      expect(context).not.toContain('low volume');
+    }
+  });
 
-    expect(table).toContain(
-      'Visitors 1,300 1,000 +30.0% 1,000 +30.0% 1,000 +30.0% No data No data',
-    );
-    expect(table).toContain('Page views 3,000 3,000 0.0% 3,000 0.0% 3,000 0.0% No data No data');
-    expect(table).not.toContain('Low volume');
+  it('says low volume in the context line instead of a change', () => {
+    const tile = elementWithClass(pageFor({ data: lowVolume }), 'tile-visitors', 'div');
+    const context = textOf(elementWithClass(tile, 'context', 'p'));
+
+    expect(context).toContain('Previous two weeks: low volume');
+    expect(context).toContain('Same two weeks last year: low volume');
+    expect(context).not.toContain('%');
+  });
+
+  it('has no comparison table', () => {
+    const page = pageFor();
+
+    expect(page).not.toContain('comparison-section');
+    expect(page).not.toContain('Comparison with a typical two weeks');
   });
 
   it('shows the traffic note', () => {
@@ -389,8 +373,8 @@ describe('reportPage', () => {
 
   it('says the previous two weeks and last year are context, never flagged', () => {
     expect(textOf(elementWithClass(pageFor(), 'how-to-read'))).toContain(
-      'The previous two weeks and the same two weeks last year are shown for context. ' +
-        'They are never flagged.',
+      'Each tile also shows the change against the previous two weeks and the same two weeks ' +
+        'last year, for context. They are never flagged.',
     );
   });
 

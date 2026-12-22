@@ -28,39 +28,32 @@ const METRICS: readonly { metric: TrafficMetric; label: string }[] = [
   { metric: 'avgVisitDurationSeconds', label: 'Visit duration' },
 ];
 
-// The tiles compare with the baselines only; the table also with the previous
-// two weeks and last year, for context.
+// The tiles compare with the baselines; flagging uses only these.
 const BASELINES = [
   { baseline: 'threeMonths', label: 'three months' },
   { baseline: 'sixMonths', label: 'six months' },
 ] as const;
 
-// `against` completes each "Change" header for screen readers, which announce
-// a cell's header: four plain "Change" headers would sound the same.
-const TABLE_COMPARISONS = [
-  {
-    comparison: 'threeMonths',
-    heading: 'Typical, three months',
-    against: 'against the three-month typical',
-  },
-  {
-    comparison: 'sixMonths',
-    heading: 'Typical, six months',
-    against: 'against the six-month typical',
-  },
-  {
-    comparison: 'previousPeriod',
-    heading: 'Previous two weeks',
-    against: 'against the previous two weeks',
-  },
-  {
-    comparison: 'lastYear',
-    heading: 'Same two weeks last year',
-    against: 'against the same two weeks last year',
-  },
-] as const;
+// Context on the tiles, never flagged: a short label for the eye, full words
+// for screen readers.
+interface TileContext {
+  comparison: 'previousPeriod' | 'lastYear';
+  label: string;
+  spoken: string;
+}
 
-type Comparison = (typeof TABLE_COMPARISONS)[number]['comparison'];
+const PREVIOUS_PERIOD: TileContext = {
+  comparison: 'previousPeriod',
+  label: 'Prev 2 wks',
+  spoken: 'Previous two weeks:',
+};
+const LAST_YEAR: TileContext = {
+  comparison: 'lastYear',
+  label: 'Last year',
+  spoken: 'Same two weeks last year:',
+};
+
+type Comparison = (typeof BASELINES)[number]['baseline'] | TileContext['comparison'];
 type Change = ReportData['traffic']['changes'][TrafficMetric][Comparison];
 
 export interface ReportAssets {
@@ -94,11 +87,10 @@ ${summary(sections)}
 ${keyFigures(data)}
 ${anomalies(data, sections)}
 ${chart(data)}
-${comparisonTable(data)}
-${sources(data)}
 ${topPages(data)}
-${clicks(data)}
+${sources(data)}
 ${audience(data)}
+${clicks(data)}
 ${trafficNote(sections)}
 ${howToRead(thresholds)}
 </main>
@@ -139,7 +131,21 @@ function tile(data: ReportData, metric: TrafficMetric, label: string): SafeHtml 
 ${changes.anomaly !== null && html`<p class="badge flag">Unusual change</p>`}
 ${lowVolume && html`<p class="badge low-volume">Low volume</p>`}
 <ul class="changes">${BASELINES.map(({ baseline, label: baselineLabel }) => html`<li>${changeLine(metric, baseline, changes[baseline])} vs ${baselineLabel}</li>`)}</ul>
+${contextLine(data, metric)}
 </div>`;
+}
+
+// The previous two weeks and last year, for context: never a badge.
+function contextLine(data: ReportData, metric: TrafficMetric): SafeHtml {
+  return html`<p class="context">${contextPart(data, metric, PREVIOUS_PERIOD)} · ${contextPart(data, metric, LAST_YEAR)}</p>`;
+}
+
+function contextPart(data: ReportData, metric: TrafficMetric, context: TileContext): SafeHtml {
+  const { comparison, label, spoken } = context;
+  const change = hasNoData(data, comparison)
+    ? html`no data`
+    : changeLine(metric, comparison, data.traffic.changes[metric][comparison]);
+  return html`<span class="context-part"><span aria-hidden="true">${label}</span><span class="visually-hidden">${spoken}</span> ${change}</span>`;
 }
 
 function anomalies(data: ReportData, sections: ResolvedSections): SafeHtml {
@@ -171,51 +177,10 @@ ${visitorsChart(data)}
 </section>`;
 }
 
-function comparisonTable(data: ReportData): SafeHtml {
-  return html`<section class="comparison-section">
-<h2>Comparison with a typical two weeks</h2>
-<table class="comparison">
-<caption>Each metric in the two weeks against a typical two weeks over the last three and six months, the previous two weeks and the same two weeks last year</caption>
-<thead><tr><th scope="col">Metric</th><th scope="col">This period</th>${TABLE_COMPARISONS.map(({ heading, against }) => html`<th scope="col">${heading}</th><th scope="col">Change<span class="visually-hidden"> ${against}</span></th>`)}</tr></thead>
-<tbody>${METRICS.map(({ metric, label }) => comparisonRow(data, metric, label))}</tbody>
-</table>
-</section>`;
-}
-
-function comparisonRow(data: ReportData, metric: TrafficMetric, label: string): SafeHtml {
-  const cells = TABLE_COMPARISONS.map(({ comparison }) =>
-    comparisonCells(data, metric, comparison),
-  );
-  return html`<tr><th scope="row">${label}</th><td>${periodValue(data, metric)}</td>${cells}</tr>`;
-}
-
-// The figure of the comparison and the period's change against it.
-function comparisonCells(
-  data: ReportData,
-  metric: TrafficMetric,
-  comparison: Comparison,
-): SafeHtml {
-  if (hasNoData(data, comparison)) return html`<td>No data</td><td>No data</td>`;
-  const figure = figureOrNoData(
-    `traffic.${comparison}.${metric}`,
-    data.traffic[comparison][metric],
-  );
-  const change = changeCell(metric, comparison, data.traffic.changes[metric][comparison]);
-  return html`<td>${figure}</td><td>${change}</td>`;
-}
-
 // Umami reports days before tracking as zeros: a last year with no visits
-// has no data, so its figures and changes mean nothing.
+// has no data, so its changes mean nothing.
 function hasNoData(data: ReportData, comparison: Comparison): boolean {
   return comparison === 'lastYear' && data.traffic.lastYear.visits === 0;
-}
-
-function changeCell(metric: TrafficMetric, comparison: Comparison, change: Change): string {
-  if (change.lowVolume) return 'Low volume';
-  const value = changeValue(change);
-  return value === null
-    ? 'No baseline'
-    : formatFigure(changePath(metric, comparison, change), value);
 }
 
 function trafficNote(sections: ResolvedSections): SafeHtml {
@@ -235,7 +200,7 @@ function howToRead(thresholds: TrafficThresholds): SafeHtml {
 <h2>How to read this report</h2>
 <p>Each figure for the two weeks is compared with a typical two weeks: the average of the two-week blocks over the last three months, and over the last six months.</p>
 <p>A change is flagged as unusual only when it is at least ${percent} (${points} for bounce rate) against both the three-month and the six-month typical two weeks, in the same direction.</p>
-<p>The previous two weeks and the same two weeks last year are shown for context. They are never flagged.</p>
+<p>Each tile also shows the change against the previous two weeks and the same two weeks last year, for context. They are never flagged.</p>
 <p>A change is low volume, and never flagged, when either side has fewer than ${lowVolume} of the metric (fewer than ${lowVolume} visits, for bounce rate and visit duration). With so few, a change is noise, so the report gives none.</p>
 <p>Lists compare each item with a typical two weeks over the last three months. An item with none in that time (no visits, views or clicks) is marked 'none in prior 3 months': it may be new, or an older item that came back.</p>
 <p>Rates are the share of a page's visitors who took a step, such as clicking a form's submit button. They change in percentage points (pts), and are low volume when the page had fewer than ${lowVolume} visitors.</p>

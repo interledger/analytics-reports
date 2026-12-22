@@ -1,4 +1,4 @@
-// Section 3: where visitors came from: channels, referring websites and UTM
+// Where visitors came from: channels, referring websites and UTM
 // campaigns, by visits.
 
 import type { ReportData } from '../../report/reportData.js';

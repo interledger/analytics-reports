@@ -1,4 +1,4 @@
-// Section 4: the most viewed pages, as Umami records their paths, each with
+// The most viewed pages, as Umami records their paths, each with
 // the visits that started and ended on it, against a typical two weeks over
 // the last three months.
 //

@@ -1,4 +1,4 @@
-// Section 6: where visitors are (country) and their browser's language, by
+// Where visitors are (country) and their browser's language, by
 // visits, each against a typical two weeks over the last three months.
 
 import { z } from 'zod';

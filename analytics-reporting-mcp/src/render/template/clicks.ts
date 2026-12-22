@@ -1,4 +1,4 @@
-// Section 5: clicks out to other sites, by destination and by page section,
+// Clicks out to other sites, by destination and by page section,
 // and each conversion step as a rate of page visitors. Rates are submit
 // clicks, never signups: the site doesn't record a completed signup.
 
