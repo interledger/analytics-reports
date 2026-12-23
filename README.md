@@ -67,7 +67,7 @@ flowchart LR
     fab -. "if the report<br/>doesn't cover it" .-> direct --> answer
 ```
 
-Anyone in `#no-more-manualytics` can ask F.A.B about the analytics. It calls `getAnswerInstructions` first and follows it: it reads the context from `analytics-reporting-mcp`, then takes the figures from `getReportData` or the Umami MCP.
+Anyone in `#no-more-manualytics` can ask F.A.B about the analytics. It calls `getAnswerInstructions` first and follows it: it reads the context from `analytics-reporting-mcp`, then takes the figures from `getReportData` for a report period, or the Umami MCP for anything else.
 
 The profile, its instructions and its `analytics-reporting` skill live in [interledger/frontend-assistants](https://github.com/interledger/frontend-assistants). F.A.B, Umami and `analytics-reporting-mcp` run in the frontend team's environment, deployed from [interledger/frontend-deploy](https://github.com/interledger/frontend-deploy).
 
