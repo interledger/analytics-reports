@@ -113,7 +113,7 @@ The image holds the context folder of the commit it was built from, at `/app/con
 The agent has only MCP tools, no files, so the server serves the prompts. Both are site-agnostic.
 
 - `getReportInstructions` returns [`prompts/biweekly-report.md`](../prompts/biweekly-report.md): the steps of a report run, how to read the figures, the placeholder and no-digit rules, and what goes in the sections it sends to `renderReport`.
-- `getAnswerInstructions` returns [`prompts/answering-questions.md`](../prompts/answering-questions.md): which tools to call for a question in Slack, the rules for figures, and the answer format. A request to write or post the report sends the agent to `getReportInstructions` instead.
+- `getAnswerInstructions` returns [`prompts/answering-questions.md`](../prompts/answering-questions.md): which tools to call for a question in Slack (`getReportData` for a report period, the Umami MCP for anything else), the rules for figures, and the answer format. A request to write or post the report sends the agent to `getReportInstructions` instead.
 
 The server reads both files once, when it starts, and refuses to start without either. The unit tests load the real files, so a missing or renamed prompt fails the checks of its pull request.
 
