@@ -16,8 +16,8 @@ reviews:
     enabled: true
     drafts: false
 
-  # A merge to main that touches analytics-reporting-mcp/ publishes an image and a
-  # chart. A person approves each pull request.
+  # A merge to main that touches analytics-reporting-mcp/, context/ or prompts/
+  # publishes an image and a chart. A person approves each pull request.
   auto_approvals:
     enabled: false
 
@@ -30,11 +30,12 @@ reviews:
     - path: 'analytics-reporting-mcp/src/**'
       instructions: |
         src/settings.ts is the only module that reads process.env or the YAML files.
-        Flag any other read of process.env. Flag a secret (Umami password, API key,
-        token) that can reach a log line, an error message or a tool result. Flag a
-        write to stdout (console.log, process.stdout): the stdio transport carries MCP
-        messages there, and logs go to stderr. A new or changed tool needs a test in
-        test/.
+        Flag any other module reading a value from process.env; passing process.env
+        whole to a child process (src/render/pdf.ts) is fine. Flag a secret (Umami
+        password, API key, token) that can reach a log line, an error message or a
+        tool result. Flag a write to stdout (console.log, process.stdout): the stdio
+        transport carries MCP messages there, and logs go to stderr. A new or changed
+        tool needs a test in test/.
     - path: 'analytics-reporting-mcp/src/umami/**'
       instructions: |
         The server only reads from Umami. Flag a request that changes data in Umami.
@@ -73,10 +74,11 @@ reviews:
         mode: warning
         instructions: |
           Pass if no commit in the pull request changes a file under
-          analytics-reporting-mcp/. Otherwise, each commit that changes a file there sets
-          the next release version: a breaking change (`!` or a BREAKING CHANGE footer)
-          bumps major, `feat` minor, anything else patch. Fail if a commit message does
-          not follow Conventional Commits, if a commit that removes or renames a tool,
+          analytics-reporting-mcp/, context/ or prompts/. Otherwise, each commit that
+          changes a file there sets the next release version: a breaking change (`!` or
+          a BREAKING CHANGE footer) bumps major, `feat` minor, anything else patch. Fail
+          if a commit message does not follow Conventional Commits, if a commit that
+          removes or renames a tool,
           a config key or a chart value is not marked as breaking, or if a commit that
           adds a tool or a capability is not `feat`.
 

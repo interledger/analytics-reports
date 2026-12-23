@@ -227,7 +227,7 @@ docker run --rm --memory=1g --read-only --tmpfs /tmp --entrypoint node analytics
 ```
 src/
   main.ts                 # Entry point: load settings, start a transport
-  settings.ts             # The only module that reads the environment and the YAML files
+  settings.ts             # The only module that reads settings: the environment and the YAML files
   server.ts               # Builds an McpServer with every tool and resource
   context/                # Reads the context folder and picks the documents for a report
   resources/              # The context files as MCP resources
