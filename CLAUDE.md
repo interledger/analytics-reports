@@ -47,7 +47,7 @@ Keep general Umami knowledge and site-specific knowledge apart. A new site gets 
 
 ## Context files
 
-- **Event schema:** read `context/interledger-org/intorg-analytics-guide.md` before touching anything that depends on event names or paths. Note that `nav` and `link` carry destinations but have no `button_` prefix.
+- **Event schema:** read `context/interledger-org/intorg-analytics-guide.md` before touching anything that depends on event names or paths. Note that `nav` and `link` carry destinations but have no `button_` prefix. Umami stores property names hyphenated (`current-path`); the guide writes them with underscores.
 - **Newsletter issues:** markdown with front matter for `sent_at` (UTC), `utm` tags and a key-dates table, followed by the issue text. Remove personal greetings.
   - Never commit HubSpot click-tracking URLs (`insights.interledger.org/e3t/...`) or unsubscribe links. They're tied to a recipient's contact record. Use real destination URLs from HubSpot's click report, or leave the CTA as plain text.
   - HubSpot tags newsletter links with `utm_source=hs_email`.

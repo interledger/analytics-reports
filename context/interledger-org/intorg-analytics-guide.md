@@ -161,6 +161,8 @@ The trade-off: destination cannot be filtered on directly. In return, the totals
 
 ### Properties on every event
 
+This guide writes the properties with underscores. Umami stores them with hyphens: `base-component`, `link-text`, `current-path`, `current-section`, `destination-path`, `destination-section`. Filter and query Umami with the hyphenated names.
+
 | Property              | Description                                                                                                                                                                                                                                                                                                       |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `base_component`      | Specific variant: `primary_cta`, `secondary_cta`, `cta_strip`, `nav_cards`, `resource_cards`, `event_cards`, `tile_cards`, `profile_grid`, `hero`, `form`, `menu`, `footer`, `inline_link`, `language_switcher`, `pagination`, `faq`, `hamburger_menu`, `submenu`, `carousel`, `timeline`, `podcast`, etc. |
