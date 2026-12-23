@@ -1,7 +1,7 @@
-// Report item 13: the period against the 3- and 6-month baselines, for
-// visitors, visits, views, bounce rate and visit duration. Also against the
-// previous 2 weeks and the same 2 weeks last year, shown for context: only
-// the baselines flag a change as unusual.
+// The period against the 3- and 6-month baselines, for visitors, visits,
+// views, bounce rate and visit duration. Also against the previous 2 weeks
+// and the same 2 weeks last year, shown for context: only the baselines flag
+// a change as unusual.
 //
 // Baselines are the average of 2-week blocks, not a whole window divided by its length.
 //

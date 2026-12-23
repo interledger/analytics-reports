@@ -69,8 +69,8 @@ sites:
     # The same for the bounce rate, in percentage points. Default 5.
     anomalyThresholdPoints: 5
     # The day the site's current event schema shipped, YYYY-MM-DD. Blocks
-    # before it give event lists no baseline. Optional: without it, every block
-    # counts.
+    # before it give event lists and rates no baseline. Optional: without it,
+    # every block counts.
     eventsTrackedSince: 2026-09-02
 
 umami:

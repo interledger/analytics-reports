@@ -1,7 +1,7 @@
 {
   "name": "analytics-reporting-mcp",
   "version": "0.0.0-dev",
-  "description": "MCP server that reads predefined datasets from Umami for analytics reports.",
+  "description": "MCP server that turns a site's Umami analytics into a checked, tagged PDF report, and serves the prompts and context the agent needs.",
   "private": true,
   "license": "UNLICENSED",
   "type": "module",
