@@ -47,7 +47,7 @@ Keep general Umami knowledge and site-specific knowledge apart. A new site gets 
 
 ## Context files
 
-- **Event schema:** read `context/interledger-org/intorg-analytics-guide.md` before touching anything that depends on event names or paths. Note that `nav` and `link` carry destinations but have no `button_` prefix.
+- **Event schema:** read `context/interledger-org/intorg-analytics-guide.md` before touching anything that depends on event names or paths. Note that `nav` and `link` carry destinations but have no `button_` prefix. Umami stores property names hyphenated (`current-path`); the guide writes them with underscores.
 - **Newsletter issues:** markdown with front matter for `sent_at` (UTC), `utm` tags and a key-dates table, followed by the issue text. Remove personal greetings.
   - Never commit HubSpot click-tracking URLs (`insights.interledger.org/e3t/...`) or unsubscribe links. They're tied to a recipient's contact record. Use real destination URLs from HubSpot's click report, or leave the CTA as plain text.
   - HubSpot tags newsletter links with `utm_source=hs_email`.
@@ -74,7 +74,7 @@ Keep general Umami knowledge and site-specific knowledge apart. A new site gets 
 - **No repetition.** Extract shared logic into well-named helpers.
 - **Constants and config** for shared values: no magic numbers or hardcoded strings. Site-specific values the MCP uses (Umami website IDs, thresholds, path buckets) live in `sites:` of its config file, keyed like the `context/` folders, so a change happens in one place. Report-side values (channels, branding) go in `config/` if they ever land in this repo.
 - **Strict typing, linting, formatting, tests and type checks**, automated where possible. Break on build, not at runtime.
-- **Environment variables in one place, checked up front.** A single config module reads and validates every env variable against a schema when a run starts, and exits with a clear error listing anything missing or invalid before any API call. No other code reads the environment directly; it imports typed values from that module. Every variable is listed in `.env.example` with a short description, and `.env` is gitignored.
+- **Environment variables in one place, checked up front.** A single config module reads and validates every env variable against a schema when a run starts, and exits with a clear error listing anything missing or invalid before any API call. No other code reads the environment directly (passing it whole to a child process, as `src/render/pdf.ts` does for Chromium, is fine); it imports typed values from that module. Every variable is listed in `.env.example` with a short description, and `.env` is gitignored.
 - **Handle errors and edge cases explicitly:** API failures, empty or partial data, zero-traffic periods. A run that can't verify its figures fails loudly rather than posting a report.
 - **Dependencies:** actively maintained, widely used, latest stable version, and not duplicating something we already have.
 - **Accessible output:** the PDF report is tagged, with headings, a reading order and alt text on every chart or image, and doesn't rely on color alone. The Slack message that carries it reads well on its own.

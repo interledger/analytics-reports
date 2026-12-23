@@ -32,7 +32,8 @@ config:
       # The same for the bounce rate, in percentage points.
       anomalyThresholdPoints: 5
       # The day the site's current event schema shipped. Blocks before it give
-      # event lists no baseline. Optional. Quoted, so YAML keeps it a string.
+      # event lists and rates no baseline. Optional. Quoted, so YAML keeps it a
+      # string.
       eventsTrackedSince: "2026-09-02"
   umami:
     # The Umami API root: https://<umami-host>/api for a self-hosted Umami,
@@ -83,9 +84,10 @@ app:
       path: /healthz
       port: http
   # renderReport starts Chromium for each PDF, and memory rises during a render
-  # (about 180Mi in all for a two-page report, measured in the image). The
-  # request covers the idle server, so the pod schedules easily; the limit
-  # leaves room for longer reports and Chromium's spikes.
+  # (about 200Mi in all for a full 6-page report with every list at its
+  # longest, measured in the image on 2026-12-23). The request covers the idle
+  # server, so the pod schedules easily; the limit leaves room for longer
+  # reports and Chromium's spikes.
   resources:
     requests:
       cpu: 50m

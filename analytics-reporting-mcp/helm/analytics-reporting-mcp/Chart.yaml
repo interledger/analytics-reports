@@ -1,6 +1,6 @@
 apiVersion: v2
 name: analytics-reporting-mcp
-description: MCP server that reads predefined datasets from Umami for analytics reports.
+description: MCP server that turns a site's Umami analytics into a checked, tagged PDF report, and serves the prompts and context the agent needs.
 home: https://github.com/interledger/analytics-reports
 type: application
 

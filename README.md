@@ -78,13 +78,15 @@ A PDF for the 14 days ending yesterday (UTC):
 | Section | What it shows |
 | --- | --- |
 | **Summary** | The key takeaways in a few bullets |
-| **Traffic** | Visitors, visits, views, bounce rate and visit duration against a typical two weeks over the last 3 and 6 months, the previous two weeks and the same two weeks last year, with a chart of visitors per two weeks |
+| **Key figures** | A tile per metric (visitors, visits, views, bounce rate, visit duration) with its change against a typical two weeks over the last 3 and 6 months, and for context against the previous two weeks and the same two weeks last year |
 | **Unusual changes** | Changes the server flags as large against both the 3- and 6-month baselines, each explained with the site's news it coincides with |
-| **Sources** | Channels, referring websites and UTM campaigns |
-| **Top pages** | The most viewed pages, with the visits that started and ended on each |
-| **Clicks out** | Where clicks to other sites go and which page sections they come from, plus the grant, newsletter and contact conversion rates |
+| **Visitors over six months** | A chart of visitors per two weeks |
+| **Top pages** | The 10 most viewed pages |
+| **Where visitors came from** | Channels, referring websites and UTM campaigns |
 | **Audience** | Top countries and browser languages |
-| **Note** | What a reader needs to read the figures fairly |
+| **Clicks out and conversions** | Where clicks to other sites go and which page sections they come from, plus the grant, newsletter and contact conversion rates |
+| **About the figures** | What a reader needs to read the figures fairly |
+| **How to read this report** | Fixed text: the flagging rule with the site's thresholds, low volume, lists and rates |
 
 It gives insight into:
 
@@ -102,9 +104,7 @@ Each scheduled report follows these steps:
 4. **Context:** `getReportContext` returns the context files for the site and the period.
 5. **Write:** the LLM writes the report's sections as JSON: prose, plus references to figures by their path in the data (for example `{{traffic.changes.visitors.threeMonths.percentChange}}`). It never types a number.
 6. **Check and render:** `renderReport` fetches the figures again and checks every reference against them. A rejection goes back to the LLM, which fixes it (at most three calls). Then it fills the template and prints a tagged **PDF**. See [Report PDF](analytics-reporting-mcp/README.md#report-pdf).
-7. **Deliver:** F.A.B posts the PDF to the channel, where anyone can follow it.
-
-> _TBD:_ `renderReport` returns the PDF as an embedded resource in the tool result. Confirm on the first run that Hermes uploads it to Slack.
+7. **Deliver:** `renderReport` returns the PDF as an embedded resource in the tool result, and Hermes uploads it to the channel, where anyone can follow it.
 
 ### Schedule a report
 

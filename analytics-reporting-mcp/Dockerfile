@@ -27,7 +27,7 @@ RUN npm ci --omit=dev --ignore-scripts \
 FROM ${NODE_IMAGE}
 ARG VERSION=0.0.0-dev
 LABEL org.opencontainers.image.source="https://github.com/interledger/analytics-reports" \
-      org.opencontainers.image.description="MCP server that reads predefined datasets from Umami" \
+      org.opencontainers.image.description="MCP server that turns a site's Umami analytics into a checked, tagged PDF report, and serves the prompts and context the agent needs." \
       org.opencontainers.image.version="${VERSION}"
 # Chromium prints the report PDF (renderReport; renderer.browserPath defaults
 # to /usr/bin/chromium). DejaVu covers the glyphs the bundled Poppins lacks,
